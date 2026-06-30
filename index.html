@@ -1,0 +1,2584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LevelUp</title>
+<style>
+  :root {
+    --bg: #080812;
+    --bg2: #0f0f1e;
+    --bg3: #161628;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.13);
+    --text: #ede9ff;
+    --muted: #5a5780;
+    --purple: #6366f1;
+    --purple-light: #a5b4fc;
+    --purple-glow: rgba(99,102,241,0.35);
+    --cyan: #22d3ee;
+    --cyan-dim: rgba(34,211,238,0.12);
+    --amber: #fbbf24;
+    --amber-dim: rgba(251,191,36,0.15);
+    --green: #4ade80;
+    --green-dim: rgba(74,222,128,0.12);
+    --orange: #fb923c;
+    --orange-dim: rgba(251,146,60,0.15);
+    --red: #f87171;
+    --pink: #e879f9;
+    --radius: 12px;
+    --radius-sm: 7px;
+    --mono: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    background-image:
+      radial-gradient(ellipse at 15% 40%, rgba(99,102,241,0.08) 0%, transparent 55%),
+      radial-gradient(ellipse at 85% 10%, rgba(232,121,249,0.05) 0%, transparent 45%),
+      radial-gradient(ellipse at 65% 85%, rgba(34,211,238,0.05) 0%, transparent 40%);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 15px;
+    line-height: 1.5;
+    min-height: 100dvh;
+  }
+
+  /* ── Layout ── */
+  .app { max-width: 680px; margin: 0 auto; padding: 0 16px 80px; }
+  .header {
+    padding: 20px 0 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 20px;
+  }
+  .logo {
+    font-family: var(--mono); font-size: 19px; font-weight: 700; letter-spacing: -0.5px;
+    background: linear-gradient(90deg, var(--purple-light), var(--cyan));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+  }
+  .logo span {
+    background: linear-gradient(90deg, var(--muted), var(--muted));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    font-weight: 400;
+  }
+
+  /* ── XP Bar ── */
+  .xp-block { margin-bottom: 20px; }
+  .xp-meta { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+  .xp-level {
+    font-family: var(--mono); font-size: 13px; font-weight: 700;
+    color: var(--cyan); text-shadow: 0 0 14px rgba(34,211,238,0.5);
+  }
+  .xp-count { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+  .xp-track {
+    height: 10px; background: var(--bg3); border-radius: 99px;
+    overflow: hidden; border: 1px solid var(--border); position: relative;
+  }
+  .xp-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #6366f1, #a5b4fc, #22d3ee, #a5b4fc, #6366f1);
+    background-size: 300% 100%;
+    border-radius: 99px;
+    transition: width 0.8s cubic-bezier(0.25, 1, 0.5, 1);
+    box-shadow: 0 0 14px rgba(99,102,241,0.6);
+    animation: xp-shimmer 4s ease infinite;
+  }
+  @keyframes xp-shimmer { 0%{background-position:0% 50%} 50%{background-position:100% 50%} 100%{background-position:0% 50%} }
+  @keyframes xp-pulse {
+    0%,100%{box-shadow:0 0 14px rgba(99,102,241,0.6)}
+    50%{box-shadow:0 0 35px rgba(99,102,241,1),0 0 60px rgba(34,211,238,0.5)}
+  }
+  .xp-fill.leveled { animation: xp-pulse 0.5s ease 4; }
+  @keyframes float-up {
+    0%  { opacity:1; transform:translateX(-50%) translateY(0) scale(1); }
+    60% { opacity:1; transform:translateX(-50%) translateY(-55px) scale(1.15); }
+    100%{ opacity:0; transform:translateX(-50%) translateY(-90px) scale(0.9); }
+  }
+
+  /* ── Stats row ── */
+  .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 20px; }
+  .stat-card {
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 14px; text-align: center;
+    position: relative; overflow: hidden;
+  }
+  .stat-card::before {
+    content:''; position:absolute; top:0; left:0; right:0; height:3px;
+    border-radius: var(--radius) var(--radius) 0 0;
+  }
+  .stat-card:nth-child(1)::before { background: linear-gradient(90deg,var(--amber),#f97316); }
+  .stat-card:nth-child(2)::before { background: linear-gradient(90deg,var(--purple-light),var(--cyan)); }
+  .stat-card:nth-child(3)::before { background: linear-gradient(90deg,var(--green),var(--cyan)); }
+  .stat-val { font-family: var(--mono); font-size: 26px; font-weight: 700; line-height: 1.1; }
+  .stat-val.streak { color: var(--amber); text-shadow: 0 0 18px rgba(251,191,36,0.45); }
+  .stat-val.focus  { color: var(--purple-light); text-shadow: 0 0 18px rgba(165,180,252,0.35); }
+  .stat-val.xp-tot { color: var(--green); text-shadow: 0 0 18px rgba(74,222,128,0.35); }
+  .stat-label { font-size: 10px; color: var(--muted); margin-top: 4px; letter-spacing: 0.8px; text-transform: uppercase; }
+  .streak-fire { font-size: 16px; }
+
+  /* ── Section ── */
+  .section { margin-bottom: 20px; }
+  .section-title {
+    font-size: 10px; font-weight: 700; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 1.2px; margin-bottom: 10px;
+  }
+
+  /* ── Session card ── */
+  .session-card {
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 16px; margin-bottom: 10px;
+  }
+  .session-card.active {
+    border-color: var(--purple);
+    box-shadow: 0 0 0 1px rgba(99,102,241,0.4), 0 0 32px rgba(99,102,241,0.18), inset 0 0 24px rgba(99,102,241,0.04);
+  }
+
+  /* Win condition */
+  .win-label { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .win-input {
+    width: 100%; background: var(--bg3); border: 1px solid var(--border2);
+    border-radius: var(--radius-sm); color: var(--text); font-size: 14px;
+    padding: 9px 12px; outline: none; transition: border-color 0.2s, box-shadow 0.2s; font-family: inherit;
+  }
+  .win-input:focus { border-color: var(--purple); box-shadow: 0 0 0 3px rgba(99,102,241,0.15); }
+  .win-input::placeholder { color: var(--muted); }
+
+  /* Timer */
+  .timer-row { display: flex; align-items: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+  .timer-display {
+    font-family: var(--mono); font-size: 38px; font-weight: 700;
+    color: var(--text); letter-spacing: -2px; min-width: 118px; transition: color 0.3s, text-shadow 0.3s;
+  }
+  .timer-display.running {
+    color: var(--cyan); text-shadow: 0 0 22px rgba(34,211,238,0.55);
+    animation: timer-pulse 2s ease infinite;
+  }
+  @keyframes timer-pulse {
+    0%,100%{text-shadow:0 0 22px rgba(34,211,238,0.55)}
+    50%{text-shadow:0 0 40px rgba(34,211,238,0.9),0 0 70px rgba(34,211,238,0.3)}
+  }
+  .btn {
+    padding: 8px 16px; border-radius: var(--radius-sm); border: 1px solid var(--border2);
+    background: var(--bg3); color: var(--text); font-size: 13px; font-weight: 500;
+    cursor: pointer; transition: all 0.15s; font-family: inherit;
+  }
+  .btn:hover { filter: brightness(1.25); }
+  .btn.primary {
+    background: linear-gradient(135deg, var(--purple), #818cf8);
+    border-color: transparent; color: #fff;
+    box-shadow: 0 2px 14px rgba(99,102,241,0.4);
+  }
+  .btn.primary:hover { box-shadow: 0 4px 22px rgba(99,102,241,0.6); filter: brightness(1.1); }
+  .btn.danger  { border-color: rgba(248,113,113,0.4); color: var(--red); }
+  .btn.small   { padding: 5px 10px; font-size: 12px; }
+  .btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+  /* Focus score */
+  .score-row { display: flex; gap: 6px; margin-top: 12px; flex-wrap: wrap; }
+  .score-btn {
+    width: 42px; height: 42px; border-radius: var(--radius-sm);
+    border: 1px solid var(--border2); background: var(--bg3); color: var(--muted);
+    font-family: var(--mono); font-size: 14px; font-weight: 700; cursor: pointer;
+    transition: all 0.15s; display: flex; align-items: center; justify-content: center;
+  }
+  .score-btn:hover { transform: translateY(-3px); filter: brightness(1.4); }
+  .score-btn.selected { color: #fff; transform: translateY(-3px) scale(1.12); }
+  .score-label { font-size: 12px; color: var(--muted); margin-top: 8px; }
+
+  /* Task randomizer */
+  .task-input-row { display: flex; gap: 8px; margin-bottom: 8px; }
+  .task-input {
+    flex: 1; background: var(--bg3); border: 1px solid var(--border2);
+    border-radius: var(--radius-sm); color: var(--text); font-size: 14px;
+    padding: 9px 12px; outline: none; transition: border-color 0.2s, box-shadow 0.2s; font-family: inherit;
+  }
+  .task-input:focus { border-color: var(--purple); box-shadow: 0 0 0 3px rgba(99,102,241,0.15); }
+  .task-input::placeholder { color: var(--muted); }
+  .task-list { list-style: none; margin-bottom: 10px; }
+  .task-item {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 9px 12px; background: var(--bg3); border-radius: var(--radius-sm);
+    margin-bottom: 6px; font-size: 14px; border: 1px solid var(--border); transition: all 0.15s;
+  }
+  .task-item:hover { border-color: var(--border2); }
+  .task-item.boss { border-color: var(--orange); background: var(--orange-dim); box-shadow: 0 0 14px rgba(251,146,60,0.1); }
+  .task-item.boss .task-text::before { content: '⚔ '; }
+  .task-item .task-text { flex: 1; }
+  .task-remove { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 16px; padding: 0 4px; line-height: 1; }
+  .task-remove:hover { color: var(--red); }
+  .rolled-task {
+    background: var(--bg3); border: 1px solid var(--purple);
+    border-radius: var(--radius); padding: 18px; text-align: center;
+    font-size: 15px; font-weight: 600; color: var(--purple-light);
+    margin-top: 10px; box-shadow: 0 0 24px rgba(99,102,241,0.25); display: none;
+  }
+  .rolled-task.show { display: block; animation: pop 0.35s cubic-bezier(0.34,1.56,0.64,1); }
+  @keyframes pop { 0%{transform:scale(0.88);opacity:0} 100%{transform:scale(1);opacity:1} }
+
+  /* Streak calendar */
+  .streak-grid { display: flex; gap: 5px; flex-wrap: wrap; }
+  .streak-day {
+    width: 24px; height: 24px; border-radius: 4px;
+    background: var(--bg3); border: 1px solid var(--border); transition: transform 0.1s;
+  }
+  .streak-day.done {
+    background: linear-gradient(135deg, var(--amber), #f97316);
+    border-color: transparent; box-shadow: 0 0 7px rgba(251,191,36,0.35);
+  }
+  .streak-day.today { border-color: rgba(255,255,255,0.35); }
+  .streak-day.today.done { box-shadow: 0 0 14px rgba(251,191,36,0.65); }
+
+  /* History log */
+  .log-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 13px;
+  }
+  .log-item:last-child { border-bottom: none; }
+  .log-score {
+    font-family: var(--mono); font-size: 12px; font-weight: 700;
+    padding: 3px 8px; border-radius: 5px; flex-shrink: 0;
+  }
+  .log-score.high { background: var(--green-dim); color: var(--green); }
+  .log-score.mid  { background: var(--amber-dim); color: var(--amber); }
+  .log-score.low  { background: rgba(248,113,113,0.1); color: var(--red); }
+  .log-win { flex: 1; color: var(--muted); }
+  .log-xp  { font-family: var(--mono); font-size: 11px; color: var(--cyan); flex-shrink: 0; font-weight: 700; }
+  .log-time { font-family: var(--mono); font-size: 11px; color: var(--muted); flex-shrink: 0; }
+
+  /* Toast */
+  #toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px);
+    background: linear-gradient(135deg, var(--bg3), var(--bg2));
+    border: 1px solid rgba(99,102,241,0.35);
+    border-radius: var(--radius); padding: 10px 20px;
+    font-size: 13px; font-weight: 500; color: var(--text);
+    box-shadow: 0 4px 30px rgba(0,0,0,0.6), 0 0 20px rgba(99,102,241,0.15);
+    transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1), opacity 0.3s;
+    opacity: 0; z-index: 100; white-space: nowrap;
+  }
+  #toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+  /* Nav */
+  .nav {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    background: rgba(15,15,30,0.96); backdrop-filter: blur(14px);
+    border-top: 1px solid var(--border); display: flex; z-index: 50;
+  }
+  .nav-tab {
+    flex: 1; padding: 10px 4px 13px; background: none; border: none; color: var(--muted);
+    font-size: 10px; font-weight: 600; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    transition: color 0.2s; font-family: inherit; position: relative;
+  }
+  .nav-tab .nav-icon { font-size: 20px; line-height: 1; transition: transform 0.2s; }
+  .nav-tab.active .nav-icon { transform: scale(1.18); }
+  .nav-tab::after {
+    content:''; position:absolute; bottom:0; left:28%; right:28%;
+    height:2px; border-radius:2px 2px 0 0; opacity:0; transition:opacity 0.2s;
+  }
+  .nav-tab.active::after { opacity:1; }
+  .nav-tab:nth-child(1).active { color: var(--purple-light); }
+  .nav-tab:nth-child(1)::after { background: var(--purple-light); }
+  .nav-tab:nth-child(2).active { color: var(--amber); }
+  .nav-tab:nth-child(2)::after { background: var(--amber); }
+  .nav-tab:nth-child(3).active { color: var(--orange); }
+  .nav-tab:nth-child(3)::after { background: var(--orange); }
+  .nav-tab:nth-child(4).active { color: var(--green); }
+  .nav-tab:nth-child(4)::after { background: var(--green); }
+
+  /* Panels */
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* Misc */
+  .divider { height: 1px; background: var(--border); margin: 16px 0; }
+  .empty { color: var(--muted); font-size: 13px; text-align: center; padding: 20px; }
+  .tag { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 99px; font-weight: 600; }
+  .tag.boss { background: var(--orange-dim); color: var(--orange); border: 1px solid rgba(251,146,60,0.35); }
+
+  /* ── Break banner ── */
+  .break-banner {
+    display: none; align-items: center; justify-content: space-between;
+    background: linear-gradient(135deg, rgba(34,211,238,0.1), rgba(99,102,241,0.08));
+    border: 1px solid rgba(34,211,238,0.3); border-radius: var(--radius);
+    padding: 12px 16px; margin-bottom: 20px;
+  }
+  .break-banner.active { display: flex; animation: pop 0.3s cubic-bezier(0.34,1.56,0.64,1); }
+  .break-time { font-family: var(--mono); font-size: 22px; font-weight: 700; color: var(--cyan); }
+  .break-label { font-size: 13px; color: var(--muted); margin-left: 10px; }
+
+  /* ── Daily goal ── */
+  .daily-goal-card {
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 12px 14px; margin-bottom: 20px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .daily-goal-check {
+    width: 24px; height: 24px; flex-shrink: 0; border-radius: 6px;
+    border: 1px solid var(--border2); background: var(--bg3);
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s;
+  }
+
+  /* ── Achievements ── */
+  .achievements-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+  }
+  .achievement-card {
+    background: var(--bg3); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); padding: 10px 8px; text-align: center;
+    opacity: 0.35; transition: all 0.3s;
+  }
+  .achievement-card.earned {
+    opacity: 1; border-color: var(--purple);
+    background: rgba(99,102,241,0.08);
+    box-shadow: 0 0 14px rgba(99,102,241,0.12);
+  }
+  .achievement-icon { font-size: 22px; margin-bottom: 4px; line-height: 1; }
+  .achievement-name { font-size: 10px; font-weight: 700; color: var(--text); }
+  .achievement-desc { font-size: 9px; color: var(--muted); margin-top: 2px; line-height: 1.3; }
+
+  /* ── Task picker ── */
+  .task-picker {
+    display: none;
+    margin-top: 6px;
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    max-height: 220px;
+    overflow-y: auto;
+  }
+  .task-picker.open { display: block; animation: pop 0.2s cubic-bezier(0.34,1.56,0.64,1); }
+  .picker-item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 9px 12px; font-size: 13px; cursor: pointer;
+    border-bottom: 1px solid var(--border); transition: background 0.1s;
+  }
+  .picker-item:last-child { border-bottom: none; }
+  .picker-item:hover { background: var(--bg2); }
+  .picker-item.boss { color: var(--orange); }
+
+  @media (min-width: 640px) {
+    .nav-tab { font-size: 12px; padding: 12px 4px 14px; }
+  }
+
+  /* ── Login overlay ── */
+  #login-overlay {
+    position: fixed; inset: 0; z-index: 999;
+    background: var(--bg);
+    background-image:
+      radial-gradient(ellipse at 25% 40%, rgba(99,102,241,0.14) 0%, transparent 55%),
+      radial-gradient(ellipse at 75% 65%, rgba(34,211,238,0.08) 0%, transparent 45%);
+    display: flex; align-items: center; justify-content: center; padding: 20px;
+  }
+  #login-overlay.hidden { display: none; }
+  .login-card {
+    background: var(--bg2); border: 1px solid var(--border2);
+    border-radius: var(--radius); padding: 36px 28px;
+    width: 100%; max-width: 340px; text-align: center;
+    box-shadow: 0 0 60px rgba(99,102,241,0.15), 0 0 120px rgba(34,211,238,0.05);
+  }
+  .login-logo {
+    font-family: var(--mono); font-size: 30px; font-weight: 700; letter-spacing: -1px;
+    background: linear-gradient(90deg, var(--purple-light), var(--cyan));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    margin-bottom: 6px;
+  }
+  .login-logo span {
+    background: linear-gradient(90deg, var(--muted), var(--muted));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    font-weight: 400;
+  }
+
+/* ── Task modal ── */
+.task-modal-backdrop {
+  position: fixed; inset: 0; z-index: 990;
+  background: rgba(8,8,18,0.82); backdrop-filter: blur(4px);
+  display: flex; align-items: center; justify-content: center; padding: 20px;
+}
+.task-modal-backdrop.hidden { display: none; }
+.task-modal {
+  background: var(--bg2); border: 1px solid var(--border2);
+  border-radius: var(--radius); padding: 28px 24px;
+  width: 100%; max-width: 400px;
+  box-shadow: 0 0 60px rgba(99,102,241,0.15);
+}
+.task-modal h3 { font-size: 15px; font-weight: 600; margin-bottom: 18px; color: var(--text); }
+.task-modal label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 5px; margin-top: 14px; }
+.task-modal label:first-of-type { margin-top: 0; }
+.task-modal input[type=text], .task-modal input[type=date], .task-modal select {
+  width: 100%; background: var(--bg3); border: 1px solid var(--border2);
+  border-radius: var(--radius-sm); color: var(--text); padding: 8px 10px;
+  font-size: 13px; font-family: inherit;
+}
+.task-modal input[type=date]::-webkit-calendar-picker-indicator { filter: invert(0.6); }
+.task-modal-actions { display: flex; gap: 8px; margin-top: 20px; }
+/* Age-based task accent */
+.task-item.age-fresh  { border-left: 3px solid var(--amber); }
+.task-item.age-mid    { border-left: 3px solid var(--orange); }
+.task-item.age-old    { border-left: 3px solid var(--red); }
+.task-item.status-done { opacity: 0.5; }
+.task-status-badge {
+  font-size: 10px; font-family: var(--mono); border-radius: 4px;
+  padding: 2px 6px; margin-left: 4px; vertical-align: middle;
+}
+.task-status-badge.todo        { background: rgba(255,255,255,0.07); color: var(--muted); }
+.task-status-badge.in-progress { background: rgba(99,102,241,0.18);  color: var(--purple-light); }
+.task-status-badge.done        { background: rgba(74,222,128,0.15);  color: var(--green); }
+.task-deadline-badge { font-size: 11px; color: var(--muted); margin-left: 6px; font-family: var(--mono); }
+.task-deadline-badge.overdue { color: var(--red); }
+
+/* ── Daily challenges ── */
+.challenges-header {
+  display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;
+}
+.challenges-title {
+  font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.2px;
+  color: var(--amber); text-shadow: 0 0 12px rgba(251,191,36,0.4);
+}
+.challenges-progress { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.challenge-item {
+  display: flex; align-items: center; gap: 14px;
+  padding: 14px 16px; background: var(--bg2);
+  border: 1px solid var(--border2); border-radius: var(--radius);
+  margin-bottom: 10px; transition: all 0.3s; position: relative; overflow: hidden;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.3);
+}
+.challenge-item::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
+  background: linear-gradient(180deg, var(--cyan), var(--purple));
+}
+.challenge-item.done { opacity: 0.4; }
+.challenge-item.done::before { background: var(--green); }
+.challenge-item:not(.done) { border-color: rgba(255,255,255,0.12); }
+.challenge-icon { font-size: 26px; flex-shrink: 0; margin-left: 2px; }
+.challenge-info { flex: 1; min-width: 0; }
+.challenge-name { font-size: 14px; font-weight: 700; color: var(--text); }
+.challenge-desc { font-size: 12px; color: var(--muted); margin-top: 3px; }
+.challenge-xp {
+  font-family: var(--mono); font-size: 16px; font-weight: 700; flex-shrink: 0;
+  color: var(--amber); text-shadow: 0 0 14px rgba(251,191,36,0.5);
+}
+.challenge-check {
+  width: 26px; height: 26px; border-radius: 50%; flex-shrink: 0;
+  border: 2px solid var(--border2); background: var(--bg3);
+  display: flex; align-items: center; justify-content: center; font-size: 12px;
+  transition: all 0.2s;
+}
+.challenge-item.done .challenge-check {
+  background: var(--green); border-color: var(--green); color: #fff; font-weight: 700;
+}
+/* ── Combo badge ── */
+.combo-badge {
+  display: none; align-items: center; gap: 14px;
+  background: linear-gradient(135deg, rgba(251,146,60,0.18), rgba(251,191,36,0.1));
+  border: 2px solid rgba(251,146,60,0.5); border-radius: var(--radius);
+  padding: 14px 18px; margin-bottom: 16px;
+  box-shadow: 0 0 30px rgba(251,146,60,0.15), inset 0 0 30px rgba(251,146,60,0.04);
+}
+.combo-badge.show { display: flex; animation: combo-enter 0.5s cubic-bezier(0.34,1.56,0.64,1); }
+@keyframes combo-enter {
+  0% { transform: scale(0.88) translateY(-8px); opacity: 0; }
+  100% { transform: scale(1) translateY(0); opacity: 1; }
+}
+.combo-mult {
+  font-family: var(--mono); font-size: 30px; font-weight: 700;
+  color: var(--orange); margin-left: auto; letter-spacing: -1px;
+  animation: combo-glow 1.8s ease infinite;
+}
+@keyframes combo-glow {
+  0%,100% { text-shadow: 0 0 16px rgba(251,146,60,0.7); }
+  50% { text-shadow: 0 0 40px rgba(251,146,60,1), 0 0 70px rgba(251,146,60,0.4); }
+}
+/* ── Streak warning ── */
+.streak-warning {
+  display: none; align-items: center; gap: 14px;
+  background: rgba(251,191,36,0.08); border: 2px solid rgba(251,191,36,0.4);
+  border-radius: var(--radius); padding: 14px 16px; margin-bottom: 16px;
+}
+.streak-warning.show { display: flex; }
+.streak-warning.urgent {
+  background: rgba(251,146,60,0.1); border-color: rgba(251,146,60,0.5);
+  animation: streak-urgent 1s ease infinite;
+}
+@keyframes streak-urgent {
+  0%,100% { box-shadow: 0 0 10px rgba(251,146,60,0.1); border-color: rgba(251,146,60,0.4); }
+  50%      { box-shadow: 0 0 30px rgba(251,146,60,0.35); border-color: rgba(251,146,60,0.9); }
+}
+.streak-warning.panic {
+  background: rgba(248,113,113,0.14); border-color: rgba(248,113,113,0.6);
+  animation: streak-panic 0.5s ease infinite;
+}
+@keyframes streak-panic {
+  0%,100% { box-shadow: 0 0 16px rgba(248,113,113,0.2); border-color: rgba(248,113,113,0.5); }
+  50%      { box-shadow: 0 0 50px rgba(248,113,113,0.5); border-color: rgba(248,113,113,1); }
+}
+/* ── Crit overlay ── */
+.crit-overlay {
+  position: fixed; inset: 0; z-index: 500; display: flex;
+  align-items: center; justify-content: center; pointer-events: none;
+  animation: crit-bg 2.2s ease forwards;
+}
+@keyframes crit-bg {
+  0%   { opacity:0; background: rgba(251,146,60,0); }
+  8%   { opacity:1; background: rgba(251,146,60,0.18); }
+  18%  { background: rgba(251,146,60,0.06); }
+  80%  { opacity:1; }
+  100% { opacity:0; }
+}
+.crit-text {
+  font-family: var(--mono); font-size: 48px; font-weight: 700;
+  text-align: center; line-height: 1.25;
+  color: var(--orange);
+  text-shadow: 0 0 60px rgba(251,146,60,1), 0 0 120px rgba(251,146,60,0.7), 0 0 200px rgba(251,146,60,0.3);
+  animation: crit-pop 2.2s cubic-bezier(0.34,1.56,0.64,1) forwards;
+}
+@keyframes crit-pop {
+  0%   { transform: scale(0.15) rotate(-8deg); opacity: 0; }
+  12%  { transform: scale(1.35) rotate(3deg); opacity: 1; }
+  22%  { transform: scale(0.95) rotate(-1deg); }
+  30%  { transform: scale(1.05) rotate(0); }
+  80%  { transform: scale(1.0); opacity: 1; }
+  100% { transform: scale(1.08); opacity: 0; }
+}
+/* ── Combo lost overlay ── */
+.combo-lost-overlay {
+  position: fixed; inset: 0; z-index: 500; display: flex;
+  align-items: center; justify-content: center; pointer-events: none;
+  animation: combo-lost-bg 2.8s ease forwards;
+}
+@keyframes combo-lost-bg {
+  0%   { opacity:0; background: rgba(248,113,113,0); }
+  6%   { opacity:1; background: rgba(248,113,113,0.2); }
+  20%  { background: rgba(248,113,113,0.08); }
+  80%  { opacity:1; }
+  100% { opacity:0; }
+}
+.combo-lost-text {
+  font-family: var(--mono); font-size: 44px; font-weight: 700;
+  text-align: center; line-height: 1.3;
+  color: var(--red);
+  text-shadow: 0 0 60px rgba(248,113,113,1), 0 0 120px rgba(248,113,113,0.6);
+  animation: combo-lost-pop 2.8s ease forwards;
+}
+@keyframes combo-lost-pop {
+  0%   { transform: scale(0.2) rotate(6deg); opacity: 0; }
+  10%  { transform: scale(1.2) rotate(-3deg); opacity: 1; }
+  20%  { transform: scale(0.92) rotate(1deg); }
+  28%  { transform: scale(1.03) rotate(0); }
+  80%  { transform: scale(1.0); opacity: 1; }
+  100% { transform: scale(0.95); opacity: 0; }
+}
+/* ── Combo lock chip (on active session card) ── */
+.combo-lock-chip {
+  display: none; align-items: center; gap: 6px;
+  margin-top: 10px; width: fit-content;
+  font-size: 12px; font-family: var(--mono);
+  color: var(--orange);
+  background: rgba(251,146,60,0.12);
+  border: 1px solid rgba(251,146,60,0.4);
+  border-radius: 6px; padding: 5px 10px;
+}
+.combo-lock-chip.show { display: flex; }
+/* ── Combo badge expiring states ── */
+.combo-badge.expiring {
+  border-color: rgba(251,191,36,0.9) !important;
+  animation: combo-enter 0.5s cubic-bezier(0.34,1.56,0.64,1), combo-expire-warn 1.4s ease infinite;
+}
+@keyframes combo-expire-warn {
+  0%,100% { box-shadow: 0 0 20px rgba(251,191,36,0.2); }
+  50%      { box-shadow: 0 0 40px rgba(251,191,36,0.5); }
+}
+.combo-badge.panic-expiring {
+  border-color: rgba(248,113,113,1) !important;
+  animation: combo-enter 0.5s cubic-bezier(0.34,1.56,0.64,1), combo-expire-panic 0.5s ease infinite;
+}
+@keyframes combo-expire-panic {
+  0%,100% { box-shadow: 0 0 25px rgba(248,113,113,0.3); }
+  50%      { box-shadow: 0 0 55px rgba(248,113,113,0.65); }
+}
+/* ── Comeback badge ── */
+.comeback-badge {
+  display: none; align-items: center; gap: 14px;
+  background: linear-gradient(135deg, rgba(74,222,128,0.14), rgba(34,211,238,0.07));
+  border: 2px solid rgba(74,222,128,0.5); border-radius: var(--radius);
+  padding: 14px 18px; margin-bottom: 16px;
+  box-shadow: 0 0 28px rgba(74,222,128,0.12), inset 0 0 28px rgba(74,222,128,0.04);
+}
+.comeback-badge.show { display: flex; animation: comeback-enter 0.6s cubic-bezier(0.34,1.56,0.64,1); }
+@keyframes comeback-enter {
+  0%   { transform: scale(0.85) translateY(-10px); opacity: 0; }
+  100% { transform: scale(1) translateY(0); opacity: 1; }
+}
+.comeback-mult {
+  font-family: var(--mono); font-size: 28px; font-weight: 700;
+  color: var(--green); margin-left: auto; letter-spacing: -1px;
+  animation: comeback-glow 2s ease infinite;
+}
+@keyframes comeback-glow {
+  0%,100% { text-shadow: 0 0 14px rgba(74,222,128,0.6); }
+  50%      { text-shadow: 0 0 35px rgba(74,222,128,1), 0 0 60px rgba(34,211,238,0.4); }
+}
+</style>
+</head>
+<body>
+
+<!-- ══ LOGIN OVERLAY ══ -->
+<!-- ══ TASK EDIT MODAL ══ -->
+<div id="task-modal-backdrop" class="task-modal-backdrop hidden" onclick="if(event.target===this)closeTaskModal()">
+  <div class="task-modal">
+    <h3>Edit task</h3>
+    <label>Task name</label>
+    <input type="text" id="tmod-text" maxlength="120" />
+    <label>Status</label>
+    <select id="tmod-status">
+      <option value="todo">To do</option>
+      <option value="in-progress">In progress</option>
+      <option value="done">Done</option>
+    </select>
+    <label>Deadline <span style="color:var(--muted);font-size:11px">(optional)</span></label>
+    <input type="date" id="tmod-deadline" />
+    <div class="task-modal-actions">
+      <button class="btn primary" style="flex:1" onclick="saveTaskModal()">Save</button>
+      <button class="btn" onclick="closeTaskModal()">Cancel</button>
+      <button class="btn" style="color:var(--red);margin-left:auto" onclick="deleteTaskFromModal()">Delete</button>
+    </div>
+  </div>
+</div>
+
+<div id="login-overlay">
+  <div class="login-card">
+    <div class="login-logo">level<span>up</span></div>
+    <div style="font-size:13px;color:var(--muted);margin-bottom:28px">Your gamified focus tracker</div>
+    <div style="font-size:12px;color:var(--muted);text-align:left;margin-bottom:6px">API key</div>
+    <input class="task-input" id="login-key" type="password" placeholder="Paste your key here…"
+      style="width:100%;margin-bottom:6px" onkeydown="if(event.key==='Enter')loginConnect()" />
+    <div id="login-error" style="font-size:12px;color:var(--red);margin-bottom:10px;min-height:18px;text-align:left"></div>
+    <button class="btn primary" style="width:100%;padding:10px" onclick="loginConnect()" id="login-btn">Connect & Start</button>
+    <div style="margin-top:14px">
+      <button onclick="useOffline()" style="background:none;border:none;color:var(--muted);font-size:12px;cursor:pointer;font-family:inherit">
+        Use offline (no sync)
+      </button>
+    </div>
+  </div>
+</div>
+
+<div class="app">
+  <div class="header">
+    <div class="logo">level<span>up</span></div>
+    <div id="header-date" style="font-size:12px;color:var(--muted);font-family:var(--mono)"></div>
+  </div>
+
+  <!-- Break banner (shown between sessions) -->
+  <div id="break-banner" class="break-banner">
+    <div style="display:flex;align-items:center;gap:12px;">
+      <span style="font-size:22px">☕</span>
+      <div>
+        <div style="font-size:10px;color:var(--cyan);font-weight:700;text-transform:uppercase;letter-spacing:0.8px;margin-bottom:1px">Break time</div>
+        <div id="break-time" class="break-time">05:00</div>
+      </div>
+      <span class="break-label">Take a breath — you earned it.</span>
+    </div>
+    <button class="btn small" onclick="skipBreak()">Skip →</button>
+  </div>
+
+  <!-- ══ PANEL: TODAY ══ -->
+  <div class="panel active" id="panel-today">
+
+    <!-- Daily challenges (top) -->
+    <div style="margin-bottom:20px">
+      <div class="challenges-header">
+        <span class="challenges-title">⚔ Daily challenges</span>
+        <span class="challenges-progress" id="challenge-progress"></span>
+      </div>
+      <div id="challenge-list"></div>
+      <div style="text-align:right;margin-top:-2px">
+        <span style="font-size:10px;color:var(--muted);font-family:var(--mono)" id="challenge-resets"></span>
+      </div>
+    </div>
+
+    <!-- XP Bar -->
+    <div class="xp-block">
+      <div class="xp-meta">
+        <span class="xp-level" id="xp-level-label">LVL 1</span>
+        <span class="xp-count" id="xp-count-label">0 / 100 XP</span>
+      </div>
+      <div class="xp-track"><div class="xp-fill" id="xp-fill" style="width:0%"></div></div>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats-row">
+      <div class="stat-card">
+        <div class="stat-val streak" id="stat-streak">0 <span class="streak-fire">🔥</span></div>
+        <div class="stat-label">Day streak</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val focus" id="stat-focus">—</div>
+        <div class="stat-label">Avg focus</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val xp-tot" id="stat-xp">0</div>
+        <div class="stat-label">Total XP</div>
+      </div>
+    </div>
+
+    <!-- Streak warning -->
+    <div id="streak-warning" class="streak-warning"></div>
+
+    <!-- Comeback badge -->
+    <div id="comeback-badge" class="comeback-badge">
+      <span style="font-size:28px;line-height:1">💚</span>
+      <div style="flex:1">
+        <div style="font-size:15px;font-weight:700;color:var(--green)">Comeback Mode!</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:2px">Each session rolls for a mystery bonus</div>
+        <div id="comeback-sessions-left" style="font-size:11px;font-family:var(--mono);color:var(--green);margin-top:3px"></div>
+      </div>
+      <span class="comeback-mult">🎲</span>
+    </div>
+
+    <!-- Combo badge -->
+    <div id="combo-badge" class="combo-badge">
+      <span id="combo-icon" style="font-size:30px;line-height:1">🔥</span>
+      <div style="flex:1">
+        <div id="combo-title" style="font-size:15px;font-weight:700;color:var(--orange)">On a roll!</div>
+        <div id="combo-desc" style="font-size:12px;color:var(--muted);margin-top:2px">Next session bonus</div>
+        <div id="combo-countdown" style="font-size:11px;font-family:var(--mono);margin-top:4px;color:var(--muted)"></div>
+      </div>
+      <span id="combo-mult" class="combo-mult">+30%</span>
+    </div>
+
+    <!-- Daily goal -->
+    <div class="section">
+      <div class="section-title">Daily goal</div>
+      <div class="daily-goal-card" id="daily-goal-card">
+        <div class="daily-goal-check" id="daily-goal-check"></div>
+        <div style="flex:1" id="daily-goal-body">
+          <input class="task-input" id="daily-goal-input" placeholder="Set today's #1 goal…" maxlength="100"
+            style="font-size:13px;padding:6px 10px;width:100%"
+            onkeydown="if(event.key==='Enter')saveDailyGoal()" />
+        </div>
+      </div>
+    </div>
+
+    <!-- Win condition -->
+    <div class="section">
+      <div class="section-title">Today's win condition</div>
+      <div class="session-card" id="session-card">
+        <div class="win-label">Define exactly what "done" looks like for this session</div>
+        <input class="win-input" id="win-input" type="text" placeholder="e.g. Write the artifact detection pseudocode block" maxlength="120" oninput="savePendingSession()" />
+        <button class="btn small" onclick="toggleTaskPicker()" id="pick-task-btn" style="margin-top:7px;">📋 Pick from tasks</button>
+        <div id="task-picker" class="task-picker"></div>
+
+        <div class="timer-row">
+          <div class="timer-display" id="timer-display">25:00</div>
+          <button class="btn primary" id="timer-btn" onclick="toggleTimer()">Start</button>
+          <button class="btn" id="reset-btn" onclick="resetTimer()" style="display:none">Reset</button>
+          <select id="duration-select" class="btn" onchange="setDuration(this.value)" style="cursor:pointer">
+            <option value="25">25 min</option>
+            <option value="12">12 min</option>
+            <option value="45">45 min</option>
+            <option value="60">60 min</option>
+            <option value="custom">Custom…</option>
+          </select>
+          <input type="number" id="custom-duration" class="btn" min="1" max="300" placeholder="min"
+            style="width:64px;display:none;text-align:center" onchange="applyCustomDuration(this.value)" />
+        </div>
+
+        <!-- Locked combo indicator -->
+        <div id="combo-lock" class="combo-lock-chip">
+          <span>⚡</span><span id="combo-lock-text">+30% combo locked in</span>
+        </div>
+
+        <!-- Focus score (shown after timer) -->
+        <div id="score-section" style="display:none;margin-top:14px;">
+          <div class="win-label">Rate your focus (1–10)</div>
+          <div class="score-row" id="score-row"></div>
+          <div class="score-label" id="score-hint">Higher score = more XP</div>
+          <div style="margin-top:12px;display:flex;gap:8px;">
+            <button class="btn primary" onclick="logSession()" id="log-btn" disabled>Log session</button>
+          </div>
+        </div>
+
+        <!-- Session subtasks -->
+        <div style="margin-top:14px;">
+          <div class="win-label">Subtasks <span style="color:var(--muted)">(break it down, tick off as you go)</span></div>
+          <div id="subtask-list"></div>
+          <div style="display:flex;gap:6px;margin-top:8px;">
+            <input class="task-input" id="subtask-input" placeholder="Add a subtask…" maxlength="80"
+              onkeydown="if(event.key==='Enter')addSubtask()" style="font-size:13px;padding:7px 10px;" />
+            <button class="btn small" onclick="addSubtask()">Add</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Recent log -->
+    <div class="section">
+      <div class="section-title">Session log</div>
+      <div id="session-log"></div>
+    </div>
+
+  </div>
+
+  <!-- ══ PANEL: TASKS ══ -->
+  <div class="panel" id="panel-tasks">
+    <div class="section" style="margin-top:4px">
+      <div class="section-title">Task pool</div>
+      <div class="session-card">
+        <div class="task-input-row">
+          <input class="task-input" id="task-input" placeholder="Add a task..." maxlength="80" onkeydown="if(event.key==='Enter')addTask()" />
+          <button class="btn primary" onclick="addTask()">Add</button>
+        </div>
+        <div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;">
+          <button class="btn small" onclick="addTask(true)">⚔ Add as final boss</button>
+        </div>
+        <ul class="task-list" id="task-list"></ul>
+        <div id="task-empty" class="empty" style="display:none">No tasks yet. Add some above.</div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Random roll</div>
+      <div class="session-card">
+        <p style="font-size:13px;color:var(--muted);margin-bottom:12px">Pick a random task from your pool to fight next. The uncertainty is the point.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn primary" onclick="rollTask()">🎲 Roll random</button>
+          <button class="btn" onclick="rollBoss()">⚔ Roll final boss</button>
+        </div>
+        <div class="rolled-task" id="rolled-task"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ PANEL: STREAK ══ -->
+  <div class="panel" id="panel-streak">
+    <div class="section" style="margin-top:4px">
+      <div class="section-title">30-day streak</div>
+      <div class="session-card">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">
+          <div style="font-family:var(--mono);font-size:36px;font-weight:700;color:var(--amber)" id="streak-big">0</div>
+          <div>
+            <div style="font-size:14px;font-weight:500">day streak 🔥</div>
+            <div style="font-size:12px;color:var(--muted)" id="streak-sub">Log a session today to keep it alive</div>
+          </div>
+        </div>
+        <div class="streak-grid" id="streak-grid"></div>
+        <div style="margin-top:10px;display:flex;gap:14px;font-size:12px;color:var(--muted);">
+          <span><span style="display:inline-block;width:12px;height:12px;background:var(--amber);border-radius:2px;vertical-align:middle;margin-right:4px"></span>Logged</span>
+          <span><span style="display:inline-block;width:12px;height:12px;background:var(--bg3);border:1px solid var(--border);border-radius:2px;vertical-align:middle;margin-right:4px"></span>Missed</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Focus score history</div>
+      <div class="session-card">
+        <canvas id="focus-chart" height="120" style="width:100%"></canvas>
+        <div id="focus-empty" class="empty" style="display:none">No sessions logged yet.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ PANEL: PROFILE ══ -->
+  <div class="panel" id="panel-profile">
+    <div class="section" style="margin-top:4px">
+      <div class="section-title">Your stats</div>
+      <div class="session-card">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+          <div>
+            <div style="font-size:12px;color:var(--muted);margin-bottom:2px">Total sessions</div>
+            <div style="font-family:var(--mono);font-size:22px;font-weight:700;color:var(--text)" id="prof-sessions">0</div>
+          </div>
+          <div>
+            <div style="font-size:12px;color:var(--muted);margin-bottom:2px">Total XP</div>
+            <div style="font-family:var(--mono);font-size:22px;font-weight:700;color:var(--green)" id="prof-xp">0</div>
+          </div>
+          <div>
+            <div style="font-size:12px;color:var(--muted);margin-bottom:2px">Best focus</div>
+            <div style="font-family:var(--mono);font-size:22px;font-weight:700;color:var(--purple-light)" id="prof-best">—</div>
+          </div>
+          <div>
+            <div style="font-size:12px;color:var(--muted);margin-bottom:2px">Longest streak</div>
+            <div style="font-family:var(--mono);font-size:22px;font-weight:700;color:var(--amber)" id="prof-streak">0 🔥</div>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div style="margin-bottom:10px">
+          <div class="xp-meta" style="margin-bottom:6px">
+            <span class="xp-level" id="prof-level">LVL 1 — Novice</span>
+            <span class="xp-count" id="prof-xp-meta">0 / 100 XP</span>
+          </div>
+          <div class="xp-track"><div class="xp-fill" id="prof-xp-fill" style="width:0%"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Achievements</div>
+      <div class="achievements-grid" id="achievements-grid"></div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Backend sync</div>
+      <div class="session-card">
+        <div style="font-size:13px;color:var(--muted);margin-bottom:12px">Connected to <span style="color:var(--cyan);font-family:var(--mono);font-size:12px" id="api-url-display"></span></div>
+        <input type="hidden" id="api-url" />
+        <div style="display:flex;gap:8px;margin-bottom:10px;">
+          <input class="task-input" id="api-key" type="password" placeholder="API key" style="flex:1" />
+          <button class="btn primary" onclick="testConnection()">Reconnect</button>
+        </div>
+        <div id="conn-status" style="font-size:12px;color:var(--muted)">Not connected — using local storage</div>
+        <div class="divider"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn small danger" onclick="clearData()">Clear local data</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Nav -->
+<nav class="nav">
+  <button class="nav-tab active" onclick="switchPanel('today',this)">
+    <span class="nav-icon">⚡</span>Today
+  </button>
+  <button class="nav-tab" onclick="switchPanel('tasks',this)">
+    <span class="nav-icon">🎲</span>Tasks
+  </button>
+  <button class="nav-tab" onclick="switchPanel('streak',this)">
+    <span class="nav-icon">🔥</span>Streak
+  </button>
+  <button class="nav-tab" onclick="switchPanel('profile',this)">
+    <span class="nav-icon">👾</span>Profile
+  </button>
+</nav>
+
+<div id="toast"></div>
+
+<script>
+// ── State ──────────────────────────────────────────────
+const LEVEL_NAMES = ['Novice','Apprentice','Journeyman','Adept','Expert','Master','Grandmaster','Legend'];
+// XP needed to complete level n (grows ~35% per level)
+function xpForLevelUp(level) {
+  return Math.floor(100 * Math.pow(1.35, level - 1));
+}
+// Cumulative XP required to REACH level n
+function xpToReachLevel(n) {
+  let total = 0;
+  for (let i = 1; i < n; i++) total += xpForLevelUp(i);
+  return total;
+}
+// Streak XP multiplier — the longer the streak, the more you lose
+function getStreakMultiplier() {
+  const s = state.streak || 0;
+  if (s >= 30) return 1.5;
+  if (s >= 14) return 1.35;
+  if (s >= 7)  return 1.2;
+  if (s >= 3)  return 1.1;
+  return 1.0;
+}
+const ACHIEVEMENTS = [
+  { id:'first_session', icon:'🎯', name:'First Blood',  desc:'Log your first session',     check: s => s.sessions.length >= 1 },
+  { id:'sessions_5',    icon:'⚔️', name:'Veteran',      desc:'Log 5 sessions',              check: s => s.sessions.length >= 5 },
+  { id:'sessions_10',   icon:'💪', name:'Grinder',      desc:'Log 10 sessions',             check: s => s.sessions.length >= 10 },
+  { id:'sessions_25',   icon:'⚡', name:'Voltage',      desc:'25 sessions logged',          check: s => s.sessions.length >= 25 },
+  { id:'sessions_50',   icon:'🏆', name:'Champion',     desc:'50 sessions logged',          check: s => s.sessions.length >= 50 },
+  { id:'perfect_10',    icon:'✨', name:'Perfection',   desc:'Score a perfect 10',          check: s => s.sessions.some(x => x.score === 10) },
+  { id:'high_focus_3',  icon:'🧠', name:'Laser Focus',  desc:'Score 9+ three times',        check: s => s.sessions.filter(x => x.score >= 9).length >= 3 },
+  { id:'streak_3',      icon:'🔥', name:'Hat Trick',    desc:'Reach a 3-day streak',        check: s => (s.longestStreak||0) >= 3 },
+  { id:'streak_7',      icon:'📅', name:'Week Warrior', desc:'Reach a 7-day streak',        check: s => (s.longestStreak||0) >= 7 },
+  { id:'streak_30',     icon:'💎', name:'Diamond',      desc:'Reach a 30-day streak',       check: s => (s.longestStreak||0) >= 30 },
+  { id:'xp_500',        icon:'⭐', name:'Star',         desc:'Earn 500 XP total',           check: s => s.xp >= 500 },
+  { id:'xp_1000',       icon:'🌟', name:'Superstar',    desc:'Earn 1000 XP total',          check: s => s.xp >= 1000 },
+  { id:'marathon',      icon:'⏳', name:'Marathon',     desc:'Complete a 60-min session',   check: s => s.sessions.some(x => x.duration >= 60) },
+  { id:'planner',       icon:'📋', name:'Planner',      desc:'Add 5 tasks to pool',         check: s => (s.tasks||[]).length >= 5 },
+  { id:'goal_setter',   icon:'🏅', name:'Goal Setter',  desc:'Complete a daily goal',       check: s => (s.totalGoalsCompleted||0) >= 1 },
+];
+
+// ── Challenge pool ────────────────────────────────────
+const CHALLENGE_POOL = [
+  // Session count
+  { id:'c_2sessions', icon:'⚡', name:'Double Down',    desc:'Log 2 sessions today',                   xp:25, check: s => _todaySess(s).length >= 2 },
+  { id:'c_3sessions', icon:'🔥', name:'Triple Threat',  desc:'Log 3 sessions today',                   xp:50, check: s => _todaySess(s).length >= 3 },
+  { id:'c_4sessions', icon:'💥', name:'Machine Mode',   desc:'Log 4 sessions today',                   xp:80, check: s => _todaySess(s).length >= 4 },
+  // Score quality
+  { id:'c_score7',    icon:'🎯', name:'On Point',       desc:'Score 7 or higher today',                xp:15, check: s => _todaySess(s).some(x => x.score >= 7) },
+  { id:'c_score8',    icon:'🎯', name:'Sharp Focus',    desc:'Score 8 or higher today',                xp:20, check: s => _todaySess(s).some(x => x.score >= 8) },
+  { id:'c_score9',    icon:'🌟', name:'Elite Mind',     desc:'Score 9 or higher today',                xp:35, check: s => _todaySess(s).some(x => x.score >= 9) },
+  { id:'c_score10',   icon:'✨', name:'Perfect Mind',   desc:'Hit a perfect 10 score',                 xp:50, check: s => _todaySess(s).some(x => x.score === 10) },
+  { id:'c_avg7',      icon:'📊', name:'Consistent Quality', desc:'Average score 7+ across 2+ sessions today', xp:35, check: s => { const t = _todaySess(s); return t.length >= 2 && t.reduce((a,x)=>a+x.score,0)/t.length >= 7; } },
+  // Duration
+  { id:'c_long30',    icon:'⏱', name:'Deep Work',      desc:'Complete a 30+ min session',             xp:20, check: s => _todaySess(s).some(x => x.duration >= 30) },
+  { id:'c_long45',    icon:'⏳', name:'Long Haul',      desc:'Complete a 45+ min session',             xp:30, check: s => _todaySess(s).some(x => x.duration >= 45) },
+  { id:'c_long60',    icon:'🏔', name:'Marathon',       desc:'Complete a 60+ min session',             xp:50, check: s => _todaySess(s).some(x => x.duration >= 60) },
+  { id:'c_total90',   icon:'⌛', name:'Time Lord',      desc:'Log 90+ total minutes today',            xp:45, check: s => _todaySess(s).reduce((a,x)=>a+x.duration,0) >= 90 },
+  // XP milestones
+  { id:'c_xp50',      icon:'⭐', name:'XP Rush',        desc:'Earn 50+ XP in one session',             xp:25, check: s => _todaySess(s).some(x => x.xp >= 50) },
+  { id:'c_xp100',     icon:'💎', name:'Century',        desc:'Earn 100+ XP in a single session',       xp:50, check: s => _todaySess(s).some(x => x.xp >= 100) },
+  { id:'c_xp150',     icon:'👑', name:'XP King',        desc:'Earn 150+ XP in a single session',       xp:70, check: s => _todaySess(s).some(x => x.xp >= 150) },
+  { id:'c_dayxp150',  icon:'🚀', name:'Power Day',      desc:'Earn 150+ XP total today',               xp:40, check: s => _todaySess(s).reduce((a,x)=>a+x.xp,0) >= 150 },
+  // Time of day
+  { id:'c_early',     icon:'🌅', name:'Early Bird',     desc:'Log a session before noon',              xp:20, check: s => _todaySess(s).some(x => new Date(x.ts).getHours() < 12) },
+  { id:'c_morning',   icon:'☀️', name:'Dawn Grind',     desc:'Log a session before 8am',               xp:30, check: s => _todaySess(s).some(x => new Date(x.ts).getHours() < 8) },
+  { id:'c_night',     icon:'🌙', name:'Night Owl',      desc:'Log a session after 9pm',                xp:20, check: s => _todaySess(s).some(x => new Date(x.ts).getHours() >= 21) },
+  { id:'c_midnight',  icon:'🦇', name:'Midnight Grind', desc:'Log a session after 11pm',               xp:35, check: s => _todaySess(s).some(x => new Date(x.ts).getHours() >= 23) },
+  // Streak
+  { id:'c_streak3',   icon:'📅', name:'Consistent',     desc:'Hold a 3-day streak',                    xp:20, check: s => (s.streak||0) >= 3 },
+  { id:'c_streak7',   icon:'🔗', name:'Week Strong',    desc:'Hold a 7-day streak',                    xp:40, check: s => (s.streak||0) >= 7 },
+  // Goals & tasks
+  { id:'c_goal',      icon:'🏅', name:'Daily Quest',    desc:'Complete your daily goal',                xp:30, check: s => s.dailyGoal && s.dailyGoal.done && s.dailyGoal.date === todayStr() },
+  { id:'c_tasks5',    icon:'📋', name:'Loaded Up',      desc:'Have 5+ tasks in your pool',             xp:15, check: s => (s.tasks||[]).length >= 5 },
+  { id:'c_tasks10',   icon:'📚', name:'Task Hoarder',   desc:'Have 10+ tasks in your pool',            xp:25, check: s => (s.tasks||[]).length >= 10 },
+  // Subtasks
+  { id:'c_subtasks',  icon:'✅', name:'Thorough',       desc:'Complete all subtasks in a session',     xp:25, check: s => _todaySess(s).some(x => x.subtasksTotal > 0 && x.subtasksCompleted === x.subtasksTotal) },
+  { id:'c_subtasks2', icon:'✅', name:'Detail Oriented',desc:'Complete all subtasks in 2 sessions',    xp:40, check: s => _todaySess(s).filter(x => x.subtasksTotal > 0 && x.subtasksCompleted === x.subtasksTotal).length >= 2 },
+  // Combo/streak shields
+  { id:'c_combo',     icon:'⚡', name:'Chain Reaction',  desc:'Earn a combo bonus today (2+ sessions)', xp:20, check: s => _todaySess(s).length >= 2 && (s.lastSessionTs||0) > Date.now() - 90*60*1000 },
+  { id:'c_shield',    icon:'🛡️', name:'Shielded',       desc:'Have a streak shield banked',            xp:20, check: s => (s.streakShields||0) > 0 },
+];
+
+function _todaySess(s) {
+  return (s.sessions||[]).filter(x => localDateStr(new Date(x.ts)) === todayStr());
+}
+
+function _seededRNG(seed) {
+  return function() {
+    seed = (seed ^ (seed << 13)) >>> 0;
+    seed = (seed ^ (seed >>> 17)) >>> 0;
+    seed = (seed ^ (seed << 5))  >>> 0;
+    return seed / 4294967296;
+  };
+}
+
+function getTodayChallenges() {
+  const seed = parseInt(todayStr().replace(/-/g,''));
+  const rng  = _seededRNG(seed);
+  const pool = [...CHALLENGE_POOL];
+  const out  = [];
+  while (out.length < 3 && pool.length) {
+    out.push(...pool.splice(Math.floor(rng() * pool.length), 1));
+  }
+  return out;
+}
+
+function checkChallenges() {
+  const today = todayStr();
+  const challenges = getTodayChallenges();
+  if (!state.completedChallenges) state.completedChallenges = {};
+  const done = state.completedChallenges[today] || [];
+  const newOnes = [];
+  challenges.forEach(c => {
+    if (!done.includes(c.id) && c.check(state)) { done.push(c.id); newOnes.push(c); }
+  });
+  if (newOnes.length) {
+    state.completedChallenges[today] = done;
+    const totalBonus = newOnes.reduce((a, c) => a + c.xp, 0);
+    state.xp += totalBonus;
+    saveState();
+    newOnes.forEach((c, i) => {
+      setTimeout(() => {
+        showToast(`🎯 ${c.name} complete! +${c.xp} XP`);
+        playSound('achievement');
+        floatXP(c.xp);
+      }, i * 1500 + 800);
+    });
+    setTimeout(() => checkAchievements(), 2000);
+  }
+  renderChallenges();
+}
+
+function renderChallenges() {
+  const el = document.getElementById('challenge-list');
+  if (!el) return;
+  const today = todayStr();
+  const challenges = getTodayChallenges();
+  const done = (state.completedChallenges && state.completedChallenges[today]) || [];
+
+  // Progress counter
+  const progEl = document.getElementById('challenge-progress');
+  if (progEl) {
+    const n = done.filter(id => challenges.some(c => c.id === id)).length;
+    progEl.textContent = `${n} / 3 done`;
+    progEl.style.color = n === 3 ? 'var(--green)' : 'var(--muted)';
+  }
+
+  // Reset countdown
+  const resetEl = document.getElementById('challenge-resets');
+  if (resetEl) {
+    const now = new Date(), midnight = new Date(now);
+    midnight.setHours(24,0,0,0);
+    const h = Math.floor((midnight - now) / 3600000);
+    const m = Math.floor(((midnight - now) % 3600000) / 60000);
+    resetEl.textContent = `resets in ${h}h ${m}m`;
+  }
+
+  el.innerHTML = challenges.map(c => {
+    const isDone = done.includes(c.id);
+    return `<div class="challenge-item ${isDone?'done':''}">
+      <span class="challenge-icon">${c.icon}</span>
+      <div class="challenge-info">
+        <div class="challenge-name">${c.name}</div>
+        <div class="challenge-desc">${c.desc}</div>
+      </div>
+      <span class="challenge-xp">+${c.xp}</span>
+      <div class="challenge-check">${isDone?'✓':''}</div>
+    </div>`;
+  }).join('');
+}
+
+// ── Combo multiplier ──────────────────────────────────
+// ── Combo multiplier ──────────────────────────────────
+const COMBO_WINDOW_MS = 90 * 60 * 1000; // must start next session within 90 min
+let _comboLostFired = true; // starts true — only fires if window expires in THIS browser session
+let _lockedComboMult = null; // locked in at timer start so it can't shift mid-session
+
+function _isSameDay(ts) {
+  if (!ts) return false;
+  const d = new Date(ts), n = new Date();
+  return d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() && d.getDate() === n.getDate();
+}
+
+function getComboStatus() {
+  const ts = state.lastSessionTs;
+  if (!ts) return { active: false };
+  const remaining = COMBO_WINDOW_MS - (Date.now() - ts);
+  if (remaining <= 0) return { active: false, expired: true, n: 0 };
+  // Count sessions within the window for tier — pure time-based, not day-based
+  const windowStart = Date.now() - COMBO_WINDOW_MS;
+  const n = (state.sessions || []).filter(s => (s.ts || 0) > windowStart).length;
+  if (n === 0) return { active: false };
+  return { active: true, n, remaining };
+}
+
+function getComboMultiplier() {
+  const s = getComboStatus();
+  if (!s.active) return 1.0;
+  if (s.n === 1) return 1.30; // 2nd session: +30%
+  return 1.50;                // 3rd+ session: +50%
+}
+
+function triggerComboLost() {
+  _comboLostFired = true;
+  const el = document.createElement('div');
+  el.className = 'combo-lost-overlay';
+  el.innerHTML = `<div class="combo-lost-text">💀 COMBO LOST!<br><span style="font-size:22px;color:var(--muted)">Start sooner next time</span></div>`;
+  document.body.appendChild(el);
+  playSound('combo_lost');
+  setTimeout(() => el.remove(), 2800);
+  showToast('💀 Combo expired — log another session to rebuild it');
+}
+
+function renderCombo() {
+  const badge = document.getElementById('combo-badge');
+  if (!badge) return;
+
+  // Hide badge while a session is active — chip on session card replaces it
+  if (document.getElementById('session-card')?.classList.contains('active')) {
+    badge.classList.remove('show', 'expiring', 'panic-expiring');
+    return;
+  }
+
+  const status = getComboStatus();
+
+  // Just expired — fire animation once
+  if (status.expired && !_comboLostFired) {
+    triggerComboLost();
+    badge.classList.remove('show', 'expiring', 'panic-expiring');
+    return;
+  }
+
+  if (!status.active) { badge.classList.remove('show', 'expiring', 'panic-expiring'); return; }
+
+  badge.classList.add('show');
+  const { n, remaining } = status;
+  const mins = Math.floor(remaining / 60000);
+  const secs = Math.floor((remaining % 60000) / 1000);
+  const cd   = `${mins}:${String(secs).padStart(2,'0')}`;
+
+  document.getElementById('combo-title').textContent = n >= 2 ? 'Hot streak! 🔥🔥' : 'On a roll! 🔥';
+  document.getElementById('combo-mult').textContent  = n >= 2 ? '+50%' : '+30%';
+
+  if (remaining < 15 * 60 * 1000) {
+    badge.classList.add('panic-expiring'); badge.classList.remove('expiring');
+    document.getElementById('combo-icon').textContent    = '⚠️';
+    document.getElementById('combo-desc').textContent    = 'Window closing fast!';
+    document.getElementById('combo-countdown').innerHTML = `<span style="color:var(--red);font-weight:700">⏱ EXPIRES IN ${cd}</span>`;
+  } else if (remaining < 30 * 60 * 1000) {
+    badge.classList.add('expiring'); badge.classList.remove('panic-expiring');
+    document.getElementById('combo-icon').textContent    = '🔥';
+    document.getElementById('combo-desc').textContent    = 'Next session bonus:';
+    document.getElementById('combo-countdown').innerHTML = `<span style="color:var(--amber)">⏱ Expires in ${cd}</span>`;
+  } else {
+    badge.classList.remove('expiring', 'panic-expiring');
+    document.getElementById('combo-icon').textContent    = '🔥';
+    document.getElementById('combo-desc').textContent    = 'Next session bonus:';
+    document.getElementById('combo-countdown').innerHTML = `<span style="color:var(--muted)">⏱ ${cd} remaining</span>`;
+  }
+}
+
+// ── Comeback bonus ────────────────────────────────────
+function getComebackMultiplier() {
+  return 1.0; // variable ratio — rolled in logSession() instead
+}
+
+function renderComeback() {
+  const badge = document.getElementById('comeback-badge');
+  if (!badge) return;
+  const n = state.comebackSessionsLeft || 0;
+  if (n <= 0) { badge.classList.remove('show'); return; }
+  badge.classList.add('show');
+  const el = document.getElementById('comeback-sessions-left');
+  if (el) el.textContent = `${n} session${n !== 1 ? 's' : ''} left in window`;
+}
+
+// ── Critical focus ────────────────────────────────────
+function rollCrit() { return Math.random() < 0.12; }
+
+function triggerCrit() {
+  const el = document.createElement('div');
+  el.className = 'crit-overlay';
+  el.innerHTML = `<div class="crit-text">💥 CRITICAL FOCUS!<br><span style="font-size:28px;letter-spacing:-1px;color:var(--amber)">2× XP</span></div>`;
+  document.body.appendChild(el);
+  playSound('achievement');
+  setTimeout(() => playSound('complete'), 300);
+  setTimeout(() => el.remove(), 2300);
+}
+
+// ── Streak warning ────────────────────────────────────
+function renderStreakWarning() {
+  const el = document.getElementById('streak-warning');
+  if (!el) return;
+  const now          = new Date();
+  const hour         = now.getHours();
+  const todayLogged  = _todaySess(state).length > 0;
+  const streak       = state.streak || 0;
+  if (!todayLogged && streak > 0) {
+    const midnight   = new Date(now); midnight.setHours(24,0,0,0);
+    const msLeft     = midnight - now;
+    const hLeft      = Math.floor(msLeft / 3600000);
+    const mLeft      = Math.floor((msLeft % 3600000) / 60000);
+    const sLeft      = Math.floor((msLeft % 60000) / 1000);
+    const sMult      = getStreakMultiplier();
+    const shields    = state.streakShields || 0;
+    const multNote   = sMult > 1 ? ` · ×${sMult} XP bonus at stake` : '';
+    const shieldNote = shields > 0 ? ` · 🛡️ shield will protect you` : '';
+    el.classList.add('show');
+    el.classList.remove('urgent','panic');
+    let icon, titleColor, title, timeStr;
+    if (hour >= 23) {
+      // PANIC — less than an hour left
+      el.classList.add('panic');
+      icon       = '🚨';
+      titleColor = 'var(--red)';
+      title      = `DANGER — streak dying in ${mLeft}:${String(sLeft).padStart(2,'0')}!`;
+      timeStr    = '';
+    } else if (hour >= 20) {
+      // URGENT — a few hours left
+      el.classList.add('urgent');
+      icon       = '⚠️';
+      titleColor = 'var(--orange)';
+      title      = `${streak}-day streak expires in ${hLeft}h ${mLeft}m!`;
+      timeStr    = `Log ONE session now${multNote}${shieldNote}`;
+    } else if (hour >= 14) {
+      // WARNING — afternoon
+      icon       = '🔥';
+      titleColor = 'var(--amber)';
+      title      = `${streak}-day streak — log today!`;
+      timeStr    = `${hLeft}h ${mLeft}m left${multNote}${shieldNote}`;
+    } else {
+      el.classList.remove('show'); return;
+    }
+    el.innerHTML = `<span style="font-size:28px;line-height:1;flex-shrink:0">${icon}</span>
+      <div style="flex:1">
+        <div style="font-size:14px;font-weight:700;color:${titleColor}">${title}</div>
+        ${timeStr ? `<div style="font-size:12px;color:var(--muted);margin-top:3px">${timeStr}</div>` : ''}
+      </div>`;
+  } else {
+    el.classList.remove('show','urgent','panic');
+  }
+}
+
+let state = loadState();
+let timerInterval = null;
+let timerEndTime = 0; // wall-clock end — immune to tab throttling
+let timerSeconds = 0;
+let timerRunning = false;
+let selectedScore = null;
+let currentDuration = 25;
+let apiUrl = localStorage.getItem('apiUrl') || '';
+let apiKey = localStorage.getItem('apiKey') || '';
+
+// Overlay is visible by default (no class="hidden" in HTML).
+// Hide it immediately if the user already has a key or chose offline mode.
+// This way, incognito always sees the wall — no JS error can accidentally bypass it.
+if (apiKey || localStorage.getItem('offlineMode')) {
+  const el = document.getElementById('login-overlay');
+  if (el) el.classList.add('hidden');
+}
+
+function defaultState() {
+  return {
+    xp: 0, sessions: [], tasks: [], streak: 0,
+    lastLogDate: null, longestStreak: 0, currentSubtasks: [],
+    achievements: [], dailyGoal: { text:'', date:'', done:false },
+    activeTask: null, totalGoalsCompleted: 0,
+    completedChallenges: {},
+    lastSessionTs: null,   // timestamp (ms) of last logged session
+    streakShields: 0,      // absorb 1 missed day each; earned every 7-day milestone (max 2)
+    comebackSessionsLeft: 0, // ×1.5 XP for N sessions after breaking a streak
+    pendingSession: null,  // in-progress session — survives refresh & cross-device sync
+  };
+}
+
+function loadState() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('levelup_state') || '{}');
+    const s = { ...defaultState(), ...saved };
+    if (!s.dailyGoal || typeof s.dailyGoal !== 'object') s.dailyGoal = { text:'', date:'', done:false };
+    if (!Array.isArray(s.achievements)) s.achievements = [];
+    return s;
+  } catch { return defaultState(); }
+}
+
+let _pushTimer = null;
+function saveState() {
+  localStorage.setItem('levelup_state', JSON.stringify(state));
+  if (apiUrl && apiKey) {
+    clearTimeout(_pushTimer);
+    _pushTimer = setTimeout(async () => {
+      try {
+        await fetch(`${apiUrl}/sync`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...authHeaders() },
+          body: JSON.stringify(state)
+        });
+      } catch {}
+    }, 2000);
+  }
+}
+
+// ── XP & Level ────────────────────────────────────────
+function getLevel(xp) {
+  let level = 1;
+  while (xp >= xpToReachLevel(level + 1)) level++;
+  return level;
+}
+function getLevelProgress(xp) {
+  const level = getLevel(xp);
+  const start  = xpToReachLevel(level);
+  const needed = xpForLevelUp(level);
+  return ((xp - start) / needed) * 100;
+}
+function getLevelName(level) {
+  return LEVEL_NAMES[Math.min(level - 1, LEVEL_NAMES.length - 1)];
+}
+function scoreToXp(score, minutes, doneSubtasks = 0, totalSubtasks = 0) {
+  // Base XP comes from time invested — always has value
+  const timeXp = Math.round(minutes / 5) * 4; // 25 min = 20 base XP
+  // Subtask bonus
+  const subtaskBonus = totalSubtasks > 0
+    ? Math.round((doneSubtasks / totalSubtasks) * 25)
+    : 0;
+  // Score is a multiplier: score 1 → ×0.3, score 5 → ×0.8, score 10 → ×1.5
+  // Formula: 0.19 + score * 0.131 gives: 1→0.32, 5→0.85, 10→1.50
+  const scoreMult = 0.19 + score * 0.131;
+  return Math.round((timeXp + subtaskBonus) * scoreMult);
+}
+
+// ── Sound ─────────────────────────────────────────────
+function playSound(type) {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const note = (freq, when, dur, vol = 0.18) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.connect(g); g.connect(ctx.destination);
+      o.frequency.value = freq; o.type = 'sine';
+      g.gain.setValueAtTime(0, ctx.currentTime + when);
+      g.gain.linearRampToValueAtTime(vol, ctx.currentTime + when + 0.05);
+      g.gain.linearRampToValueAtTime(0, ctx.currentTime + when + dur);
+      o.start(ctx.currentTime + when);
+      o.stop(ctx.currentTime + when + dur + 0.05);
+    };
+    if (type === 'complete') {
+      note(523.25, 0, 0.3); note(659.25, 0.15, 0.3); note(783.99, 0.30, 0.5, 0.22);
+    } else if (type === 'achievement') {
+      note(880, 0, 0.18, 0.13); note(1174.66, 0.13, 0.25, 0.13);
+    } else if (type === 'break_end') {
+      note(440, 0, 1.2, 0.15); note(550, 0.05, 0.8, 0.08);
+    } else if (type === 'combo_lost') {
+      // Descending doom — low, dramatic, punishing
+      note(392, 0,    0.35, 0.25);
+      note(330, 0.28, 0.35, 0.22);
+      note(262, 0.55, 0.55, 0.28);
+      note(196, 0.85, 0.80, 0.20);
+    }
+  } catch {}
+}
+
+// ── Notifications ─────────────────────────────────────
+function requestNotifPermission() {
+  if ('Notification' in window && Notification.permission === 'default') {
+    Notification.requestPermission();
+  }
+}
+function fireNotification(title, body) {
+  if ('Notification' in window && Notification.permission === 'granted') {
+    try { new Notification(title, { body }); } catch {}
+  }
+}
+
+// ── Break timer ───────────────────────────────────────
+let breakInterval = null;
+let breakSeconds = 0;
+let breakEndTime = 0; // wall-clock end — immune to tab throttling
+
+function startBreak(mins) {
+  if (breakInterval) clearInterval(breakInterval);
+  breakEndTime = Date.now() + (mins || 5) * 60 * 1000;
+  document.getElementById('break-banner').classList.add('active');
+  updateBreakDisplay();
+  breakInterval = setInterval(() => {
+    const remaining = Math.max(0, breakEndTime - Date.now());
+    breakSeconds = Math.ceil(remaining / 1000);
+    updateBreakDisplay();
+    if (remaining <= 0) {
+      clearInterval(breakInterval); breakInterval = null;
+      document.getElementById('break-banner').classList.remove('active');
+      playSound('break_end');
+      fireNotification('Break over! ☕', 'Time to focus again.');
+      showToast('Break over — back to it! 💪');
+    }
+  }, 500);
+}
+
+function skipBreak() {
+  if (breakInterval) { clearInterval(breakInterval); breakInterval = null; }
+  document.getElementById('break-banner').classList.remove('active');
+}
+
+function updateBreakDisplay() {
+  const m = Math.floor(breakSeconds / 60).toString().padStart(2,'0');
+  const s = (breakSeconds % 60).toString().padStart(2,'0');
+  const el = document.getElementById('break-time');
+  if (el) el.textContent = `${m}:${s}`;
+}
+
+// ── Daily goal ────────────────────────────────────────
+function renderDailyGoal() {
+  const card = document.getElementById('daily-goal-card');
+  if (!card) return;
+  const today = todayStr();
+  const g = state.dailyGoal || {};
+  // Reset text if new day but preserve done state as archived
+  if (g.date && g.date !== today) {
+    state.dailyGoal = { text:'', date:'', done:false };
+    saveState();
+    return renderDailyGoal();
+  }
+  const checkEl = document.getElementById('daily-goal-check');
+  const bodyEl  = document.getElementById('daily-goal-body');
+  if (!checkEl || !bodyEl) return;
+  const hasGoal = !!g.text, isDone = !!g.done;
+  checkEl.style.background  = isDone ? 'var(--green)' : 'var(--bg3)';
+  checkEl.style.borderColor = isDone ? 'var(--green)' : 'var(--border2)';
+  checkEl.innerHTML         = isDone ? '<span style="color:#fff;font-size:13px;font-weight:700">✓</span>' : '';
+  checkEl.onclick           = hasGoal ? toggleDailyGoal : null;
+  checkEl.style.cursor      = hasGoal ? 'pointer' : 'default';
+  if (hasGoal) {
+    bodyEl.style.display = 'flex'; bodyEl.style.alignItems = 'center'; bodyEl.style.gap = '4px';
+    bodyEl.innerHTML = `<span style="font-size:13px;flex:1;${isDone?'text-decoration:line-through;color:var(--muted)':'color:var(--text)'}">${g.text}</span>
+      <button class="task-remove" onclick="clearDailyGoal()" style="margin-left:8px">×</button>`;
+  } else {
+    bodyEl.style.display = 'block';
+    bodyEl.innerHTML = `<input class="task-input" id="daily-goal-input" placeholder="Set today's #1 goal…" maxlength="100"
+      style="font-size:13px;padding:6px 10px;width:100%"
+      onkeydown="if(event.key==='Enter')saveDailyGoal()" />`;
+  }
+}
+
+function saveDailyGoal() {
+  const inp = document.getElementById('daily-goal-input');
+  if (!inp) return;
+  const text = inp.value.trim();
+  if (!text) return;
+  state.dailyGoal = { text, date: todayStr(), done: false };
+  saveState(); renderDailyGoal();
+}
+
+function toggleDailyGoal() {
+  const g = state.dailyGoal;
+  if (!g || !g.text) return;
+  g.done = !g.done;
+  if (g.done) {
+    state.totalGoalsCompleted = (state.totalGoalsCompleted || 0) + 1;
+    playSound('achievement');
+    showToast('🎯 Daily goal complete!');
+    setTimeout(() => checkAchievements(), 400);
+  }
+  saveState(); renderDailyGoal();
+}
+
+function clearDailyGoal() {
+  state.dailyGoal = { text:'', date:'', done:false };
+  saveState(); renderDailyGoal();
+}
+
+// ── Achievements ──────────────────────────────────────
+function checkAchievements() {
+  const earned = state.achievements || [];
+  const newOnes = [];
+  ACHIEVEMENTS.forEach(a => {
+    if (!earned.includes(a.id) && a.check(state)) {
+      earned.push(a.id); newOnes.push(a);
+    }
+  });
+  if (newOnes.length) {
+    state.achievements = earned;
+    saveState();
+    newOnes.forEach((a, i) => {
+      setTimeout(() => {
+        showToast(`🏆 ${a.name} unlocked!`);
+        playSound('achievement');
+      }, i * 1400);
+    });
+    renderAchievements();
+  }
+}
+
+function renderAchievements() {
+  const grid = document.getElementById('achievements-grid');
+  if (!grid) return;
+  const earned = state.achievements || [];
+  grid.innerHTML = ACHIEVEMENTS.map(a => {
+    const ok = earned.includes(a.id);
+    return `<div class="achievement-card ${ok?'earned':''}" title="${a.desc}">
+      <div class="achievement-icon">${a.icon}</div>
+      <div class="achievement-name">${a.name}</div>
+      <div class="achievement-desc">${ok ? a.desc : '???'}</div>
+    </div>`;
+  }).join('');
+}
+
+// ── Timer ─────────────────────────────────────────────
+function setDuration(val) {
+  const customEl = document.getElementById('custom-duration');
+  if (val === 'custom') {
+    customEl.style.display = 'inline-block';
+    customEl.focus();
+    return;
+  }
+  customEl.style.display = 'none';
+  currentDuration = parseInt(val);
+  if (!timerRunning) {
+    timerSeconds = currentDuration * 60;
+    updateTimerDisplay();
+  }
+}
+
+function applyCustomDuration(val) {
+  const mins = parseInt(val);
+  if (!mins || mins < 1) return;
+  currentDuration = Math.min(mins, 300);
+  if (!timerRunning) {
+    timerSeconds = currentDuration * 60;
+    updateTimerDisplay();
+  }
+}
+
+// ── Session persistence ───────────────────────────────
+function updateComboLockIndicator() {
+  const el = document.getElementById('combo-lock');
+  if (!el) return;
+  if (_lockedComboMult && _lockedComboMult > 1) {
+    const pct = Math.round((_lockedComboMult - 1) * 100);
+    document.getElementById('combo-lock-text').textContent = `+${pct}% combo locked in`;
+    el.classList.add('show');
+  } else {
+    el.classList.remove('show');
+  }
+}
+
+function savePendingSession() {
+  state.pendingSession = {
+    timerSecondsLeft: timerSeconds,
+    duration: currentDuration,
+    winText: document.getElementById('win-input')?.value || '',
+    selectedScore,
+    lockedComboMult: _lockedComboMult,
+    finished: document.getElementById('score-section')?.style.display !== 'none',
+    paused: !timerRunning,
+    savedAt: Date.now(),
+  };
+  // Fast localStorage save (don't wait for debounced server push on every tick)
+  localStorage.setItem('levelup_state', JSON.stringify(state));
+  // Debounced server push (handles cross-device sync)
+  if (apiUrl && apiKey) {
+    clearTimeout(_pushTimer);
+    _pushTimer = setTimeout(async () => {
+      try {
+        await fetch(`${apiUrl}/sync`, {
+          method: 'POST', headers: {'Content-Type':'application/json', ...authHeaders()},
+          body: JSON.stringify(state)
+        });
+      } catch {}
+    }, 3000);
+  }
+}
+
+function restorePendingSession() {
+  const ps = state.pendingSession;
+  if (!ps) return;
+
+  currentDuration = ps.duration || 25;
+  _lockedComboMult = ps.lockedComboMult || null; // restore locked bonus
+  updateComboLockIndicator();
+  let remaining = ps.timerSecondsLeft || 0;
+
+  // If the timer was running when we saved, subtract elapsed time
+  if (!ps.paused && !ps.finished && ps.savedAt) {
+    const elapsed = Math.floor((Date.now() - ps.savedAt) / 1000);
+    remaining = Math.max(0, remaining - elapsed);
+  }
+
+  timerSeconds = remaining;
+  // Anchor wall-clock so toggleTimer resume uses the correct end time
+  timerEndTime = Date.now() + remaining * 1000;
+  selectedScore = ps.selectedScore || null;
+
+  // Restore win input text
+  const winEl = document.getElementById('win-input');
+  if (winEl && ps.winText) winEl.value = ps.winText;
+
+  updateTimerDisplay();
+  renderScoreButtons();
+
+  if (ps.finished || remaining <= 0) {
+    // Session timer completed — show scoring UI
+    timerSeconds = 0;
+    updateTimerDisplay();
+    document.getElementById('session-card').classList.add('active');
+    document.getElementById('score-section').style.display = 'block';
+    document.getElementById('reset-btn').style.display = 'block';
+    document.getElementById('timer-btn').textContent = 'Done';
+  } else if (remaining < ps.duration * 60) {
+    // Session was started and paused mid-way — restore paused state
+    document.getElementById('session-card').classList.add('active');
+    document.getElementById('reset-btn').style.display = 'block';
+    document.getElementById('timer-btn').textContent = 'Resume';
+  }
+}
+
+function toggleTimer() {
+  const btn = document.getElementById('timer-btn');
+  if (!timerRunning) {
+    if (breakInterval) skipBreak(); // dismiss break if user starts a new session
+    if (timerSeconds === 0) {
+      timerSeconds = currentDuration * 60;
+      // Lock in combo mult at session start so it can't shift mid-session
+      _lockedComboMult = getComboMultiplier() > 1 ? getComboMultiplier() : null;
+      updateComboLockIndicator();
+    }
+    timerRunning = true;
+    btn.textContent = 'Pause';
+    document.getElementById('session-card').classList.add('active');
+    document.getElementById('reset-btn').style.display = 'block';
+    timerEndTime = Date.now() + timerSeconds * 1000; // wall-clock anchor
+    let _lastPersistTime = Date.now();
+    savePendingSession(); // capture start
+    timerInterval = setInterval(() => {
+      timerSeconds = Math.max(0, Math.ceil((timerEndTime - Date.now()) / 1000));
+      updateTimerDisplay();
+      // Time-based persist every 15s — avoids double-fire from 500ms polling
+      if (Date.now() - _lastPersistTime >= 15000) {
+        _lastPersistTime = Date.now();
+        savePendingSession();
+      }
+      if (timerSeconds <= 0) {
+        clearInterval(timerInterval);
+        timerRunning = false;
+        btn.textContent = 'Done';
+        document.getElementById('score-section').style.display = 'block';
+        document.getElementById('timer-display').classList.remove('running');
+        playSound('complete');
+        fireNotification('Session complete! 🎯', 'Rate your focus to claim your XP.');
+        showToast('⏱ Session complete! Rate your focus.');
+        savePendingSession(); // persist finished state for restore on reload
+        startBreak(5);
+      }
+    }, 500);
+    document.getElementById('timer-display').classList.add('running');
+  } else {
+    // Sync timerSeconds exactly from wall-clock before clearing the interval
+    timerSeconds = Math.max(0, Math.ceil((timerEndTime - Date.now()) / 1000));
+    clearInterval(timerInterval);
+    timerRunning = false;
+    btn.textContent = 'Resume';
+    document.getElementById('timer-display').classList.remove('running');
+    savePendingSession(); // capture pause with exact remaining time
+  }
+}
+
+function resetTimer() {
+  clearInterval(timerInterval);
+  timerRunning = false;
+  timerSeconds = currentDuration * 60;
+  state.pendingSession = null;
+  _lockedComboMult = null;
+  updateComboLockIndicator();
+  updateTimerDisplay();
+  document.getElementById('timer-btn').textContent = 'Start';
+  document.getElementById('timer-display').classList.remove('running');
+  document.getElementById('session-card').classList.remove('active');
+  document.getElementById('score-section').style.display = 'none';
+  document.getElementById('reset-btn').style.display = 'none';
+  selectedScore = null;
+  renderScoreButtons();
+}
+
+function updateTimerDisplay() {
+  const m = Math.floor(timerSeconds / 60).toString().padStart(2, '0');
+  const s = (timerSeconds % 60).toString().padStart(2, '0');
+  document.getElementById('timer-display').textContent = `${m}:${s}`;
+  document.title = timerRunning ? `${m}:${s} — LevelUp` : 'LevelUp';
+}
+
+// ── Score buttons ─────────────────────────────────────
+function scoreColor(n) {
+  if (n <= 2) return { bg: '#f87171', glow: 'rgba(248,113,113,0.5)' };
+  if (n <= 4) return { bg: '#fb923c', glow: 'rgba(251,146,60,0.5)' };
+  if (n <= 6) return { bg: '#fbbf24', glow: 'rgba(251,191,36,0.5)' };
+  if (n <= 8) return { bg: '#4ade80', glow: 'rgba(74,222,128,0.5)' };
+  if (n === 9) return { bg: '#22d3ee', glow: 'rgba(34,211,238,0.5)' };
+  return { bg: 'linear-gradient(135deg,#a5b4fc,#e879f9)', glow: 'rgba(232,121,249,0.6)' };
+}
+
+function renderScoreButtons() {
+  const row = document.getElementById('score-row');
+  row.innerHTML = '';
+  for (let i = 1; i <= 10; i++) {
+    const btn = document.createElement('button');
+    const { bg, glow } = scoreColor(i);
+    const isSelected = selectedScore === i;
+    const isGradient = bg.startsWith('linear');
+    btn.className = 'score-btn' + (isSelected ? ' selected' : '');
+    btn.textContent = i;
+    btn.onclick = () => selectScore(i);
+    btn.style.color = isSelected ? '#fff' : (isGradient ? '#c4b5fd' : bg);
+    btn.style.borderColor = isSelected ? 'transparent' : (isGradient ? 'rgba(165,180,252,0.25)' : bg + '44');
+    if (isSelected) {
+      btn.style.background = bg;
+      btn.style.boxShadow = `0 0 18px ${glow}, 0 2px 8px ${glow}`;
+    }
+    row.appendChild(btn);
+  }
+  document.getElementById('log-btn').disabled = selectedScore === null;
+  const hints = ['','Barely there · low XP','Low effort · low XP','Barely there','Low focus','Getting started','Getting there','Solid work','Strong focus','Strong focus','🔥 Perfect focus'];
+  const _sub   = state.currentSubtasks || [];
+  const _done  = _sub.filter(t => t.done).length;
+  const _total = _sub.length;
+  const _subNote = _total > 0 ? ` · ${_done}/${_total} subtasks` : '';
+  const hintEl = document.getElementById('score-hint');
+  hintEl.textContent = selectedScore ? hints[selectedScore] + _subNote : 'Rate your focus to unlock XP';
+  hintEl.style.color = '';
+}
+
+function selectScore(n) {
+  selectedScore = n;
+  renderScoreButtons();
+  savePendingSession();
+}
+
+// ── Log session ───────────────────────────────────────
+function logSession() {
+  if (selectedScore === null) return;
+
+  const win = document.getElementById('win-input').value.trim() || '(no win condition set)';
+  const _allSubtasks  = state.currentSubtasks || [];
+  const _doneSubtasks = _allSubtasks.filter(t => t.done).length;
+  const xpBase       = scoreToXp(selectedScore, currentDuration, _doneSubtasks, _allSubtasks.length);
+  // Use locked-in mult if the combo was active when session started (fair even if window expired)
+  const comboMult    = _lockedComboMult !== null ? _lockedComboMult : getComboMultiplier();
+  const streakMult   = getStreakMultiplier();
+  // Variable ratio comeback: 42% chance of bonus per session (unpredictable = compulsive)
+  const _hasWindow   = (state.comebackSessionsLeft || 0) > 0;
+  const _roll        = _hasWindow && Math.random() < 0.42;
+  const comebackMult = _roll ? (Math.random() < 0.3 ? 2.0 : 1.5) : 1.0;
+  const wasComeback  = _roll; // overwrite the existing wasComeback declaration below if any
+  const isCrit       = rollCrit();
+  const xpGained     = Math.round(xpBase * comebackMult * comboMult * streakMult * (isCrit ? 2 : 1));
+  const prevLevel    = getLevel(state.xp);
+
+  const session = {
+    id: Date.now(),
+    win, score: selectedScore,
+    xp: xpGained,
+    duration: currentDuration,
+    ts: new Date().toISOString(),
+    subtasksCompleted: _doneSubtasks,
+    subtasksTotal: _allSubtasks.length,
+  };
+  if (isCrit) triggerCrit();
+  state.sessions.unshift(session);
+  state.xp += xpGained;
+
+  // Remove active task from pool only if all subtasks were completed AND task wasn't edited
+  if (state.activeTask) {
+    const subtasks = state.currentSubtasks || [];
+    const allDone = subtasks.length === 0 || subtasks.every(t => t.done);
+    if (allDone && !_activeTaskEdited) {
+      state.tasks = state.tasks.filter(t => t.id !== state.activeTask);
+      if (subtasks.length) showToast('✅ All subtasks done — task removed from pool!');
+    }
+    state.activeTask = null;
+    _activeTaskEdited = false; // reset for next session
+  }
+
+  // Streak + shield + comeback
+  const today = todayStr();
+  if (state.lastLogDate !== today) {
+    if (state.lastLogDate === yesterdayStr()) {
+      // Normal increment
+      state.streak++;
+      // Award shield at every 7-day milestone (max 2)
+      if (state.streak % 7 === 0 && (state.streakShields || 0) < 2) {
+        state.streakShields = (state.streakShields || 0) + 1;
+        playSound('achievement');
+        setTimeout(() => showToast(`🛡️ Streak Shield earned! (${state.streakShields}/2) — one missed day absorbed`), 1800);
+      }
+    } else {
+      // Missed at least 1 day — check shield eligibility (only absorbs exactly 1 missed day)
+      const lastD   = new Date((state.lastLogDate || '2000-01-01') + 'T12:00:00');
+      const todayD  = new Date(today + 'T12:00:00');
+      const missed  = Math.round((todayD - lastD) / 86400000) - 1; // days skipped
+      if (missed === 1 && (state.streakShields || 0) > 0) {
+        // Shield absorbs the gap — streak continues
+        state.streakShields--;
+        state.streak++;
+        setTimeout(() => showToast(`🛡️ Shield activated! Streak saved at ${state.streak} days · ${state.streakShields} shield${state.streakShields !== 1 ? 's' : ''} left`), 700);
+      } else {
+        // Streak broken
+        const oldStreak = state.streak;
+        state.streak = 1;
+        state.streakShields = 0; // lose remaining shields on multi-day gap
+        if (oldStreak >= 3) {
+          state.comebackSessionsLeft = 3;
+          setTimeout(() => showToast(`💔 ${oldStreak}-day streak gone — ×1.5 comeback bonus for next 3 sessions!`), 600);
+        }
+      }
+    }
+    state.lastLogDate = today;
+    if (state.streak > (state.longestStreak || 0)) state.longestStreak = state.streak;
+  }
+  // Decrement comeback counter now that the bonus has been applied
+  if (_hasWindow && (state.comebackSessionsLeft || 0) > 0) {
+    state.comebackSessionsLeft--;
+  }
+
+  state.lastSessionTs = Date.now();
+  _comboLostFired = false; // reset so animation fires if next window expires
+
+  saveState();
+  if (apiUrl) pushSession(session);
+
+  const newLevel = getLevel(state.xp);
+  if (newLevel > prevLevel) {
+    showToast(`🎉 LEVEL UP! You're now ${getLevelName(newLevel)} (LVL ${newLevel})`);
+    setTimeout(() => document.getElementById('xp-fill').classList.add('leveled'), 100);
+    setTimeout(() => document.getElementById('xp-fill').classList.remove('leveled'), 2000);
+  } else if (wasComeback) {
+    const jackpot = comebackMult >= 2.0;
+    showToast(jackpot ? `🎲 JACKPOT! ×2 comeback hit — +${xpGained} XP!` : `🎲 Comeback bonus fired! ×1.5 — +${xpGained} XP`);
+  } else {
+    showToast(`+${xpGained} XP logged! 🔥`);
+  }
+
+  if (streakMult > 1) setTimeout(() => showToast(`🔥 ×${streakMult} streak bonus applied!`), 1000);
+  if (comboMult > 1)  setTimeout(() => showToast(`⚡ ×${comboMult} combo bonus applied!`), streakMult > 1 ? 2200 : 1200);
+  if (_hasWindow && (state.comebackSessionsLeft || 0) > 0) setTimeout(() => showToast(`🎲 ${state.comebackSessionsLeft} comeback session${state.comebackSessionsLeft !== 1 ? 's' : ''} left — will it pay out?`), 1800);
+  // Near-level teaser: show when within last 20% of current level
+  const _curLvl   = getLevel(state.xp);
+  const _xpNeeded = xpForLevelUp(_curLvl);
+  const _xpIn     = state.xp - xpToReachLevel(_curLvl);
+  const _xpLeft   = _xpNeeded - _xpIn;
+  if (_xpLeft <= Math.ceil(_xpNeeded * 0.2) && _curLvl === prevLevel) {
+    setTimeout(() => showToast(`⚡ ${_xpLeft} XP to Level ${_curLvl + 1} — GO!`), isCrit ? 3500 : 2500);
+  }
+
+  state.pendingSession = null; // session complete — clear persisted state
+  floatXP(xpGained);
+  state.currentSubtasks = [];
+  resetTimer();
+  document.getElementById('win-input').value = '';
+  renderAll();
+  setTimeout(() => checkAchievements(), 400);
+  setTimeout(() => checkChallenges(), 500);
+}
+
+// ── Tasks ─────────────────────────────────────────────
+function addTask(isBoss = false) {
+  const inp = document.getElementById('task-input');
+  const text = inp.value.trim();
+  if (!text) return;
+  state.tasks.push({ id: Date.now(), text, boss: !!isBoss, status: 'todo', deadline: '', createdAt: Date.now() });
+  inp.value = '';
+  saveState();
+  renderTasks();
+}
+
+function removeTask(id) {
+  state.tasks = state.tasks.filter(t => t.id !== id);
+  saveState();
+  renderTasks();
+}
+
+function rollTask(bossOnly = false) {
+  const pool = bossOnly ? state.tasks.filter(t => t.boss) : state.tasks.filter(t => !t.boss);
+  const el = document.getElementById('rolled-task');
+  if (!pool.length) { showToast(bossOnly ? 'No boss tasks in pool.' : 'No tasks in pool.'); return; }
+  const pick = pool[Math.floor(Math.random() * pool.length)];
+  el.textContent = (pick.boss ? '⚔ BOSS: ' : '🎯 ') + pick.text;
+  el.classList.remove('show');
+  void el.offsetWidth;
+  el.classList.add('show');
+}
+function rollBoss() { rollTask(true); }
+
+// ── Task picker (Today tab) ───────────────────────────
+function toggleTaskPicker() {
+  const picker = document.getElementById('task-picker');
+  const isOpen = picker.classList.contains('open');
+  if (isOpen) { picker.classList.remove('open'); return; }
+  const tasks = state.tasks || [];
+  if (!tasks.length) { showToast('No tasks in pool yet — add some in the Tasks tab.'); return; }
+  picker.innerHTML = tasks.map(t => `
+    <div class="picker-item ${t.boss ? 'boss' : ''}" onclick="pickTask(${t.id})">
+      <span>${t.boss ? '⚔' : '🎯'}</span>
+      <span>${t.text}</span>
+      ${t.boss ? '<span style="margin-left:auto;font-size:11px;opacity:0.6">boss</span>' : ''}
+    </div>`).join('');
+  picker.classList.add('open');
+}
+
+function pickTask(id) {
+  const task = (state.tasks || []).find(t => t.id === id);
+  if (!task) return;
+  state.activeTask = id;
+  document.getElementById('win-input').value = task.text;
+  document.getElementById('task-picker').classList.remove('open');
+  document.getElementById('win-input').focus();
+  saveState();
+}
+
+// ── Session subtasks ──────────────────────────────────
+function addSubtask() {
+  const inp = document.getElementById('subtask-input');
+  const text = inp.value.trim();
+  if (!text) return;
+  if (!state.currentSubtasks) state.currentSubtasks = [];
+  state.currentSubtasks.push({ id: Date.now(), text, done: false });
+  inp.value = '';
+  saveState();
+  renderSubtasks();
+}
+
+function toggleSubtask(id) {
+  const task = (state.currentSubtasks || []).find(t => t.id === id);
+  if (task) { task.done = !task.done; saveState(); renderSubtasks(); }
+}
+
+function removeSubtask(id) {
+  state.currentSubtasks = (state.currentSubtasks || []).filter(t => t.id !== id);
+  saveState();
+  renderSubtasks();
+}
+
+function renderSubtasks() {
+  const el = document.getElementById('subtask-list');
+  if (!el) return;
+  const tasks = state.currentSubtasks || [];
+  if (!tasks.length) { el.innerHTML = ''; return; }
+  el.innerHTML = tasks.map(t => `
+    <div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--border);">
+      <button onclick="toggleSubtask(${t.id})" style="width:20px;height:20px;flex-shrink:0;border-radius:4px;border:1px solid ${t.done ? 'var(--purple)' : 'var(--border2)'};background:${t.done ? 'var(--purple)' : 'var(--bg3)'};cursor:pointer;display:flex;align-items:center;justify-content:center;">
+        ${t.done ? '<span style="color:#fff;font-size:11px;font-weight:700">✓</span>' : ''}
+      </button>
+      <span id="stxt-${t.id}" style="flex:1;font-size:13px;${t.done ? 'color:var(--muted);text-decoration:line-through' : ''}" ondblclick="editSubtask(${t.id})">${t.text}</span>
+      <button onclick="editSubtask(${t.id})" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:12px;padding:2px 4px;" title="Edit">✏️</button>
+      <button class="task-remove" onclick="removeSubtask(${t.id})">×</button>
+    </div>`).join('');
+}
+
+function editSubtask(id) {
+  const span = document.getElementById('stxt-' + id);
+  if (!span) return;
+  const task = (state.currentSubtasks || []).find(t => t.id === id);
+  if (!task) return;
+  const inp = document.createElement('input');
+  inp.value = task.text;
+  inp.style.cssText = 'flex:1;font-size:13px;background:var(--bg3);border:1px solid var(--purple);border-radius:4px;padding:2px 6px;color:var(--text);font-family:inherit;';
+  inp.onblur = () => saveSubtaskEdit(id, inp.value);
+  inp.onkeydown = e => { if (e.key === 'Enter') inp.blur(); if (e.key === 'Escape') { inp.value = task.text; inp.blur(); } };
+  span.replaceWith(inp);
+  inp.focus(); inp.select();
+}
+
+function saveSubtaskEdit(id, newText) {
+  const text = newText.trim();
+  const task = (state.currentSubtasks || []).find(t => t.id === id);
+  if (task && text) { task.text = text; saveState(); }
+  renderSubtasks();
+}
+
+// ── Streak grid ───────────────────────────────────────
+function renderStreakGrid() {
+  const grid = document.getElementById('streak-grid');
+  grid.innerHTML = '';
+  const today = new Date();
+  const logDates = new Set(state.sessions.map(s => localDateStr(new Date(s.ts))));
+  for (let i = 29; i >= 0; i--) {
+    const d = new Date(today); d.setDate(today.getDate() - i);
+    const str = d.toISOString().split('T')[0];
+    const el = document.createElement('div');
+    el.className = 'streak-day' + (logDates.has(str) ? ' done' : '') + (i === 0 ? ' today' : '');
+    el.title = str;
+    grid.appendChild(el);
+  }
+  document.getElementById('streak-big').textContent = state.streak || 0;
+  const todayLogged = logDates.has(todayStr());
+  document.getElementById('streak-sub').textContent = todayLogged
+    ? '✓ Logged today — streak active!'
+    : 'Log a session today to keep it alive';
+}
+
+// ── Focus chart ───────────────────────────────────────
+function renderFocusChart() {
+  const canvas = document.getElementById('focus-chart');
+  const empty = document.getElementById('focus-empty');
+  const recent = state.sessions.slice(0, 14).reverse();
+  if (!recent.length) { canvas.style.display = 'none'; empty.style.display = 'block'; return; }
+  canvas.style.display = 'block'; empty.style.display = 'none';
+  const ctx = canvas.getContext('2d');
+  canvas.width = canvas.offsetWidth * devicePixelRatio;
+  canvas.height = 120 * devicePixelRatio;
+  ctx.scale(devicePixelRatio, devicePixelRatio);
+  const W = canvas.offsetWidth, H = 120;
+  ctx.clearRect(0,0,W,H);
+  const pad = { l:24, r:8, t:8, b:20 };
+  const dw = W - pad.l - pad.r;
+  const dh = H - pad.t - pad.b;
+  const n = recent.length;
+  // Grid lines
+  ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+  ctx.lineWidth = 1;
+  [2,4,6,8,10].forEach(v => {
+    const y = pad.t + dh - (v/10)*dh;
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W-pad.r, y); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.font = '10px monospace';
+    ctx.fillText(v, 0, y+4);
+  });
+  // Area
+  const pts = recent.map((s,i) => ({ x: pad.l + (n===1?dw/2:i/(n-1)*dw), y: pad.t + dh - (s.score/10)*dh }));
+  const grad = ctx.createLinearGradient(0,pad.t,0,H);
+  grad.addColorStop(0,'rgba(124,58,237,0.3)'); grad.addColorStop(1,'rgba(124,58,237,0)');
+  ctx.beginPath(); ctx.moveTo(pts[0].x, H-pad.b);
+  pts.forEach(p => ctx.lineTo(p.x, p.y));
+  ctx.lineTo(pts[pts.length-1].x, H-pad.b); ctx.closePath();
+  ctx.fillStyle = grad; ctx.fill();
+  // Line
+  ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y);
+  pts.forEach(p => ctx.lineTo(p.x, p.y));
+  ctx.strokeStyle = '#7c3aed'; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.stroke();
+  // Dots
+  pts.forEach((p,i) => {
+    ctx.beginPath(); ctx.arc(p.x, p.y, 3, 0, Math.PI*2);
+    ctx.fillStyle = '#a78bfa'; ctx.fill();
+  });
+}
+
+// ── Session log ───────────────────────────────────────
+function renderSessionLog() {
+  const el = document.getElementById('session-log');
+  const recent = state.sessions.slice(0,8);
+  if (!recent.length) { el.innerHTML = '<div class="empty">No sessions yet. Start your first one above.</div>'; return; }
+  el.innerHTML = recent.map(s => {
+    const scoreClass = s.score >= 8 ? 'high' : s.score >= 5 ? 'mid' : 'low';
+    const t = new Date(s.ts);
+    const time = t.toLocaleDateString('en-US',{month:'short',day:'numeric'}) + ' ' + t.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'});
+    return `<div class="log-item">
+      <div class="log-score ${scoreClass}">${s.score}/10</div>
+      <div class="log-win">${s.win}</div>
+      <div class="log-xp">+${s.xp}XP</div>
+      <div class="log-time">${time}</div>
+    </div>`;
+  }).join('');
+}
+
+// ── Task list ─────────────────────────────────────────
+function _taskAgeClass(t) {
+  if (!t.createdAt) return '';
+  const days = (Date.now() - t.createdAt) / 86400000;
+  if (days >= 10) return 'age-old';
+  if (days >= 5)  return 'age-mid';
+  if (days >= 2)  return 'age-fresh';
+  return '';
+}
+
+function renderTasks() {
+  const ul = document.getElementById('task-list');
+  const empty = document.getElementById('task-empty');
+  if (!state.tasks.length) { ul.innerHTML=''; empty.style.display='block'; return; }
+  empty.style.display='none';
+  const now = Date.now();
+  ul.innerHTML = state.tasks.map(t => {
+    const status = t.status || 'todo';
+    const ageClass = _taskAgeClass(t);
+    const statusBadge = `<span class="task-status-badge ${status}">${status === 'in-progress' ? 'in progress' : status}</span>`;
+    let deadlineBadge = '';
+    if (t.deadline) {
+      const dl = new Date(t.deadline + 'T23:59:59');
+      const overdue = dl < new Date() && status !== 'done';
+      const label = overdue ? `⚠ ${t.deadline}` : `📅 ${t.deadline}`;
+      deadlineBadge = `<span class="task-deadline-badge ${overdue?'overdue':''}">${label}</span>`;
+    }
+    return `<li class="task-item ${t.boss?'boss':''} ${ageClass} ${status==='done'?'status-done':''}" onclick="openTaskModal(${t.id})" style="cursor:pointer">
+      <span class="task-text">${t.text}${statusBadge}${deadlineBadge}</span>
+      ${t.boss?'<span class="tag boss">boss</span>':''}
+      <button class="task-remove" onclick="event.stopPropagation();removeTask(${t.id})">×</button>
+    </li>`;
+  }).join('');
+}
+
+let _editingTaskId = null;
+let _activeTaskEdited = false; // true if the active session task was edited via modal
+function openTaskModal(id) {
+  const t = (state.tasks || []).find(t => t.id === id);
+  if (!t) return;
+  _editingTaskId = id;
+  document.getElementById('tmod-text').value = t.text;
+  document.getElementById('tmod-status').value = t.status || 'todo';
+  document.getElementById('tmod-deadline').value = t.deadline || '';
+  document.getElementById('task-modal-backdrop').classList.remove('hidden');
+  setTimeout(() => document.getElementById('tmod-text').focus(), 50);
+}
+
+function closeTaskModal() {
+  document.getElementById('task-modal-backdrop').classList.add('hidden');
+  _editingTaskId = null;
+}
+
+function saveTaskModal() {
+  const t = (state.tasks || []).find(t => t.id === _editingTaskId);
+  if (!t) return closeTaskModal();
+  const text = document.getElementById('tmod-text').value.trim();
+  if (!text) return;
+  t.text     = text;
+  t.status   = document.getElementById('tmod-status').value;
+  t.deadline = document.getElementById('tmod-deadline').value;
+  // If the user edited the active session task, don't auto-remove it on log
+  if (_editingTaskId === state.activeTask) _activeTaskEdited = true;
+  saveState(); renderTasks(); closeTaskModal();
+}
+
+function deleteTaskFromModal() {
+  if (!confirm('Delete this task?')) return;
+  removeTask(_editingTaskId);
+  closeTaskModal();
+}
+
+// Close modal on Escape
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeTaskModal(); });
+
+// ── XP display ────────────────────────────────────────
+function renderXP() {
+  const level    = getLevel(state.xp);
+  const pct      = getLevelProgress(state.xp);
+  const name     = getLevelName(level);
+  const xpIn     = state.xp - xpToReachLevel(level);
+  const xpNeeded = xpForLevelUp(level);
+
+  document.getElementById('xp-fill').style.width = pct + '%';
+  document.getElementById('xp-level-label').textContent = `LVL ${level}`;
+  document.getElementById('xp-count-label').textContent = `${xpIn} / ${xpNeeded} XP`;
+
+  document.getElementById('prof-xp-fill').style.width = pct + '%';
+  document.getElementById('prof-level').textContent = `LVL ${level} — ${name}`;
+  document.getElementById('prof-xp-meta').textContent = `${xpIn} / ${xpNeeded} XP`;
+}
+
+// ── Stats ─────────────────────────────────────────────
+function renderStats() {
+  const avg = state.sessions.length
+    ? (state.sessions.reduce((a,s)=>a+s.score,0)/state.sessions.length).toFixed(1) : '—';
+  const best = state.sessions.length ? Math.max(...state.sessions.map(s=>s.score)) : '—';
+  const sMult = getStreakMultiplier();
+  const sMultBadge = sMult > 1 ? `<span style="font-size:11px;font-family:var(--mono);color:var(--amber);display:block;margin-top:2px">×${sMult} XP</span>` : '';
+  const shields = state.streakShields || 0;
+  const shieldBadge = shields > 0 ? `<span style="font-size:11px;display:block;margin-top:2px;color:var(--cyan)" title="Shield absorbs 1 missed day">${'🛡️'.repeat(shields)}</span>` : '';
+  document.getElementById('stat-streak').innerHTML = `${state.streak || 0} <span class="streak-fire">🔥</span>${sMultBadge}${shieldBadge}`;
+  document.getElementById('stat-focus').textContent = avg;
+  document.getElementById('stat-xp').textContent = state.xp;
+  document.getElementById('prof-sessions').textContent = state.sessions.length;
+  document.getElementById('prof-xp').textContent = state.xp;
+  document.getElementById('prof-best').textContent = best;
+  document.getElementById('prof-streak').textContent = `${state.longestStreak || 0} 🔥`;
+}
+
+// ── Backend sync ──────────────────────────────────────
+async function testConnection() {
+  const url = getServerUrl();
+  const key = document.getElementById('api-key').value.trim();
+  if (!key) { showToast('Enter your API key.'); return; }
+  setConnStatus('Connecting…', 'var(--muted)');
+  try {
+    const auth = await fetch(`${url}/login`, {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ key })
+    });
+    if (auth.status === 401) { setConnStatus('✗ Invalid API key', 'var(--red)'); return; }
+    const prevKey = localStorage.getItem('apiKey') || '';
+    apiUrl = url; apiKey = key;
+    localStorage.setItem('apiUrl', url);
+    localStorage.setItem('apiKey', key);
+    localStorage.removeItem('offlineMode');
+    // If key changed, wipe local state first so another user's data never shows
+    if (key !== prevKey) {
+      state = defaultState();
+      localStorage.setItem('levelup_state', JSON.stringify(state));
+      renderAll();
+    }
+    setConnStatus('Connecting…', 'var(--muted)');
+    showToast('Connected! Syncing…');
+    await autoSync();
+  } catch {
+    setConnStatus('✗ Could not reach server', 'var(--red)');
+  }
+}
+
+async function pushSession(session) {
+  if (!apiUrl || !apiKey) return;
+  try {
+    await fetch(`${apiUrl}/sessions`, {
+      method: 'POST', headers: {'Content-Type':'application/json', ...authHeaders()},
+      body: JSON.stringify(session)
+    });
+  } catch {}
+}
+
+async function syncToServer() {
+  if (!apiUrl || !apiKey) { showToast('No backend connected.'); return; }
+  try {
+    const res = await fetch(`${apiUrl}/sync`, {
+      method: 'POST', headers: {'Content-Type':'application/json', ...authHeaders()},
+      body: JSON.stringify(state)
+    });
+    if (res.status === 401) { showToast('✗ Invalid API key'); return; }
+    showToast('✓ Pushed to server');
+  } catch { showToast('Sync failed — is the server running?'); }
+}
+
+async function syncFromServer() {
+  if (!apiUrl || !apiKey) { showToast('No backend connected.'); return; }
+  try {
+    const res = await fetch(`${apiUrl}/sync`, { headers: authHeaders() });
+    if (res.status === 401) { showToast('✗ Invalid API key'); return; }
+    const data = await res.json();
+    state = { ...defaultState(), ...data };
+    saveState(); renderAll();
+    showToast('✓ Pulled from server');
+  } catch { showToast('Pull failed — is the server running?'); }
+}
+
+function recalcStreak(sessions) {
+  if (!sessions.length) return { streak: 0, longestStreak: 0 };
+  const dates = [...new Set(sessions.map(s => localDateStr(new Date(s.ts))))].sort();
+  let run = 1, longest = 1;
+  for (let i = 1; i < dates.length; i++) {
+    const diff = Math.round((new Date(dates[i]+'T12:00:00') - new Date(dates[i-1]+'T12:00:00')) / 86400000);
+    run = diff === 1 ? run + 1 : 1;
+    longest = Math.max(longest, run);
+  }
+  const last = dates[dates.length - 1];
+  const streak = (last === todayStr() || last === yesterdayStr()) ? run : 0;
+  return { streak, longestStreak: Math.max(longest, streak) };
+}
+
+async function autoSync() {
+  if (!apiUrl || !apiKey) return;
+  try {
+    // Always wipe local state on sync so server is the single source of truth
+    state = defaultState();
+    localStorage.setItem('levelup_state', JSON.stringify(state));
+    renderAll(); // Clear DOM immediately so stale data from another user never lingers
+    let res = await fetch(`${apiUrl}/sync`, { headers: authHeaders() });
+    if (!res.ok) return;
+    let server = await res.json();
+    const serverFull = server || {};   // preserve full blob before any mutation
+
+    // If state blob has no sessions, fall back to sessions table
+    if (!server || !server.sessions || server.sessions.length === 0) {
+      try {
+        const sessRes = await fetch(`${apiUrl}/sessions`, { headers: authHeaders() });
+        if (sessRes.ok) {
+          const dbSessions = await sessRes.json();
+          if (dbSessions.length > 0) {
+            server = { ...server, sessions: dbSessions, xp: dbSessions.reduce((s,r) => s + r.xp, 0) };
+          }
+        }
+      } catch {}
+    }
+
+    const serverSessions = (server && server.sessions) || [];
+    const localSessions  = state.sessions || [];
+
+    // Helper: pick whichever array is longer (prefer server when syncing a fresh client)
+    const pickArr = (a, b) => (Array.isArray(a) && a.length >= (b||[]).length) ? a : (b || []);
+
+    // Both have no sessions — sync non-session data (tasks etc.) and return
+    if (serverSessions.length === 0 && localSessions.length === 0) {
+      const sTasks = Array.isArray(serverFull.tasks) ? serverFull.tasks : [];
+      const lTasks = state.tasks || [];
+      if (sTasks.length > lTasks.length) {
+        // Server has more tasks → pull them down
+        state.tasks        = sTasks;
+        state.achievements = pickArr(serverFull.achievements, state.achievements);
+        state.totalGoalsCompleted = Math.max(serverFull.totalGoalsCompleted||0, state.totalGoalsCompleted||0);
+        saveState(); renderAll();
+        showToast(`↓ ${sTasks.length} tasks synced`);
+      } else if (lTasks.length > 0) {
+        // Local has tasks → push up
+        await fetch(`${apiUrl}/sync`, {
+          method: 'POST', headers: {'Content-Type':'application/json', ...authHeaders()},
+          body: JSON.stringify(state)
+        });
+      } else {
+        // New user with no data — ensure DOM reflects the clean empty state
+        saveState(); renderAll();
+      }
+      setConnStatus('✓ Connected to ' + apiUrl, 'var(--green)');
+      return;
+    }
+
+    // Local has sessions but server doesn't — push up
+    if (serverSessions.length === 0 && localSessions.length > 0) {
+      await fetch(`${apiUrl}/sync`, {
+        method: 'POST', headers: {'Content-Type':'application/json', ...authHeaders()},
+        body: JSON.stringify(state)
+      });
+      setConnStatus('✓ Connected to ' + apiUrl, 'var(--green)');
+      showToast('↑ Backed up to server');
+      return;
+    }
+
+    // Merge sessions by ID — local wins on conflict
+    const localMap  = new Map(localSessions.map(s => [s.id, s]));
+    const serverMap = new Map(serverSessions.map(s => [s.id, s]));
+    const merged    = new Map([...serverMap, ...localMap]);
+    const sessions  = [...merged.values()].sort((a, b) => new Date(b.ts) - new Date(a.ts));
+
+    const totalXP = sessions.reduce((sum, s) => sum + s.xp, 0);
+    const { streak, longestStreak } = recalcStreak(sessions);
+    // For non-session data: prefer whichever source (server vs local) looks more complete
+    const base = (server.xp || 0) >= state.xp ? server : state;
+
+    // Tasks: prefer whichever list is longer; always use serverFull as safety fallback
+    const mergedTasks = pickArr(base.tasks, state.tasks).length
+      ? pickArr(base.tasks, state.tasks)
+      : (serverFull.tasks || []);
+
+    const changed = sessions.length !== localSessions.length || totalXP !== state.xp
+      || JSON.stringify(mergedTasks) !== JSON.stringify(state.tasks);
+
+    state = {
+      ...defaultState(),
+      tasks:               mergedTasks,
+      achievements:        pickArr(serverFull.achievements, state.achievements),
+      dailyGoal:           (state.dailyGoal && state.dailyGoal.text) ? state.dailyGoal : (serverFull.dailyGoal || { text:'', date:'', done:false }),
+      totalGoalsCompleted: Math.max(serverFull.totalGoalsCompleted||0, state.totalGoalsCompleted||0),
+      currentSubtasks:     state.currentSubtasks || [],
+      // state was wiped to defaultState() before this fetch, so server is authoritative
+      completedChallenges: serverFull.completedChallenges || {},
+      streakShields:       Math.max(state.streakShields||0, serverFull.streakShields||0),
+      comebackSessionsLeft:Math.max(state.comebackSessionsLeft||0, serverFull.comebackSessionsLeft||0),
+      lastSessionTs:       Math.max(state.lastSessionTs||0, serverFull.lastSessionTs||0) || null,
+      // Prefer whichever pendingSession is more recent
+      pendingSession:      (() => {
+        const l = state.pendingSession, r = serverFull.pendingSession;
+        if (!l && !r) return null;
+        if (!l) return r;
+        if (!r) return l;
+        return (l.savedAt||0) >= (r.savedAt||0) ? l : r;
+      })(),
+      lastLogDate:         sessions.length ? localDateStr(new Date(sessions[0].ts)) : null,
+      sessions, xp: totalXP, streak, longestStreak,
+    };
+    saveState();
+    if (changed) {
+      renderAll();
+      await fetch(`${apiUrl}/sync`, {
+        method: 'POST', headers: {'Content-Type':'application/json', ...authHeaders()},
+        body: JSON.stringify(state)
+      });
+      showToast(`↓ Synced — ${sessions.length} sessions, ${state.tasks.length} tasks`);
+    }
+    // Restore in-progress session if server had one and we don't locally
+    if (state.pendingSession && !timerRunning && timerSeconds === currentDuration * 60) {
+      restorePendingSession();
+    }
+    setConnStatus('✓ Connected to ' + apiUrl, 'var(--green)');
+  } catch {
+    // Server unreachable — silently continue with local data
+  }
+}
+
+function clearData() {
+  if (!confirm('Clear all local data? This cannot be undone.')) return;
+  state = defaultState(); saveState(); renderAll();
+  showToast('Local data cleared.');
+}
+
+// ── Helpers ───────────────────────────────────────────
+function localDateStr(d) {
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function todayStr() { return localDateStr(new Date()); }
+function yesterdayStr() { const d = new Date(); d.setDate(d.getDate()-1); return localDateStr(d); }
+function authHeaders() { return apiKey ? { 'Authorization': `Bearer ${apiKey}` } : {}; }
+function setConnStatus(msg, color) {
+  const el = document.getElementById('conn-status');
+  if (el) { el.textContent = msg; el.style.color = color; }
+}
+
+function floatXP(xp) {
+  const el = document.createElement('div');
+  el.textContent = `+${xp} XP`;
+  el.style.cssText = `position:fixed;bottom:90px;left:50%;font-family:var(--mono);font-size:24px;font-weight:700;color:#22d3ee;text-shadow:0 0 20px rgba(34,211,238,0.9);pointer-events:none;z-index:200;animation:float-up 1.3s ease forwards;white-space:nowrap;`;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 1300);
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+function switchPanel(name, el) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('panel-' + name).classList.add('active');
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  if (name === 'streak') { renderStreakGrid(); renderFocusChart(); }
+}
+
+// ── Init ──────────────────────────────────────────────
+function renderAll() {
+  renderXP(); renderStats(); renderSessionLog(); renderTaskList();
+  renderSubtasks(); renderScoreButtons(); renderDailyGoal(); renderAchievements();
+  renderChallenges(); renderCombo(); renderComeback(); renderStreakWarning(); updateComboLockIndicator();
+  document.getElementById('header-date').textContent = new Date().toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
+}
+
+function renderTaskList() { renderTasks(); }
+
+// ── Login overlay ─────────────────────────────────────
+function getServerUrl() {
+  const origin = window.location.origin;
+  return (origin && origin !== 'null' && !origin.startsWith('file')) ? origin : '';
+}
+
+async function loginConnect() {
+  const key = document.getElementById('login-key').value.trim();
+  const errEl = document.getElementById('login-error');
+  const btn = document.getElementById('login-btn');
+  if (!key) { errEl.textContent = 'Please enter your API key.'; return; }
+  errEl.textContent = '';
+  btn.textContent = 'Connecting…'; btn.disabled = true;
+  const url = getServerUrl();
+  try {
+    const res = await fetch(`${url}/login`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key })
+    });
+    if (res.status === 401) {
+      errEl.textContent = 'Wrong key — try again.';
+      btn.textContent = 'Connect & Start'; btn.disabled = false;
+      return;
+    }
+    apiUrl = url; apiKey = key;
+    localStorage.setItem('apiUrl', url);
+    localStorage.setItem('apiKey', key);
+    document.getElementById('api-url').value = url;
+    document.getElementById('api-key').value = key;
+    document.getElementById('login-overlay').classList.add('hidden');
+    // Wipe state immediately so we never flash another user's data while fetching
+    state = defaultState();
+    localStorage.setItem('levelup_state', JSON.stringify(state));
+    renderAll();
+    setConnStatus('Connecting…', 'var(--muted)');
+    await autoSync();
+  } catch {
+    errEl.textContent = 'Could not reach server.';
+    btn.textContent = 'Connect & Start'; btn.disabled = false;
+  }
+}
+
+function useOffline() {
+  localStorage.setItem('offlineMode', '1');
+  document.getElementById('login-overlay').classList.add('hidden');
+}
+
+// ── Init ─────────────────────────────────────────────
+timerSeconds = currentDuration * 60;
+updateTimerDisplay();
+renderAll();
+restorePendingSession(); // restore in-progress session after page reload
+requestNotifPermission();
+// Refresh every second: combo countdown + streak warning (panic mode shows seconds)
+setInterval(() => { renderStreakWarning(); renderCombo(); renderChallenges(); }, 1000);
+
+// Midnight rollover: re-render when calendar day changes (challenges reset, streaks etc.)
+let _currentDay = todayStr();
+setInterval(() => {
+  const newDay = todayStr();
+  if (newDay !== _currentDay) {
+    _currentDay = newDay;
+    renderAll();
+    showToast('🌙 New day — fresh challenges unlocked!');
+  }
+}, 30000); // check every 30 seconds
+
+// Re-render when user returns to tab — catches midnight crossover and streak changes
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    const newDay = todayStr();
+    if (newDay !== _currentDay) {
+      _currentDay = newDay;
+      renderAll();
+      showToast('🌙 New day — fresh challenges unlocked!');
+    } else {
+      renderChallenges(); renderCombo(); renderStreakWarning();
+    }
+  }
+});
+
+const _detectedUrl = getServerUrl();
+document.getElementById('api-url').value = apiUrl || _detectedUrl;
+const _urlDisplay = document.getElementById('api-url-display');
+if (_urlDisplay) _urlDisplay.textContent = apiUrl || _detectedUrl || 'localhost';
+if (apiKey) document.getElementById('api-key').value = apiKey;
+
+// Auto-connect if key already saved
+if (apiUrl && apiKey) {
+  setConnStatus('Connecting…', 'var(--muted)');
+  autoSync();
+}
+</script>
+</body>
+</html>

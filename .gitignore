@@ -1,0 +1,17 @@
+# Database — contains real user data
+levelup.db
+
+# Secret key file — never commit this
+.levelup_key
+
+# Python virtualenv
+.venv/
+__pycache__/
+*.pyc
+
+# IDE
+.idea/
+.vscode/
+
+# OS
+.DS_Store
